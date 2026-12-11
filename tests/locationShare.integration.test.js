@@ -257,6 +257,37 @@ test('disabled Driver cannot submit GPS and invalid coordinates are rejected', a
   assert.equal((await db.doc('gpsLocations/driver-a').get()).exists, false);
 });
 
+test('older or duplicate GPS fixes are ignored without overwriting location or trip evidence', async () => {
+  await seedDrivers();
+  const newer = Date.now() - 10_000;
+  await call(functions.submitDriverGps, {
+    latitude: 14.4430, longitude: 79.9870, accuracy: 8,
+    speedKmh: 18, heading: 90, locationTimestampMs: newer
+  }, driverAuth('driver-a'));
+  const beforeState = (await db.doc('driverTrackingState/driver-a').get()).data();
+
+  const olderResult = await call(functions.submitDriverGps, {
+    latitude: 14.4000, longitude: 79.9000, accuracy: 5,
+    speedKmh: 25, heading: 180, locationTimestampMs: newer - 1_000
+  }, driverAuth('driver-a'));
+  const duplicateResult = await call(functions.submitDriverGps, {
+    latitude: 14.4100, longitude: 79.9100, accuracy: 5,
+    speedKmh: 25, heading: 180, locationTimestampMs: newer
+  }, driverAuth('driver-a'));
+
+  assert.equal(olderResult.ignored, true);
+  assert.equal(olderResult.reason, 'out_of_order');
+  assert.equal(duplicateResult.ignored, true);
+  const gps = (await db.doc('gpsLocations/driver-a').get()).data();
+  assert.equal(gps.latitude, 14.4430);
+  assert.equal(gps.longitude, 79.9870);
+  assert.equal(gps.locationTimestamp.toMillis(), newer);
+  const afterState = (await db.doc('driverTrackingState/driver-a').get()).data();
+  assert.equal(afterState.movingSamples, beforeState.movingSamples);
+  assert.equal(afterState.lastMovingSampleAtMs, beforeState.lastMovingSampleAtMs);
+  assert.equal((await db.collection('trips').get()).size, 0);
+});
+
 test('three sustained accurate moving GPS samples automatically create one active trip', async () => {
   await seedDrivers();
   const now = Date.now();
