@@ -1,0 +1,28 @@
+{
+  "name": "nakshatra-drive-windows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nakshatra Profiles Drive - Driver desktop application",
+  "main": "main.cjs",
+  "scripts": {
+    "package:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.nakshatra.drive.desktop",
+    "productName": "Nakshatra Drive",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "package.json", "web/**/*"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nakshatra Drive"
+    }
+  }
+}
