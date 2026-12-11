@@ -28,14 +28,24 @@ async function assertActiveDriver(uid) {
 async function notifyUsers(uids, notification, data = {}) {
   const unique = [...new Set(uids.filter(Boolean))];
   if (!unique.length) return;
+  await Promise.all(unique.map(uid => db.collection('userNotifications').add({
+    userUid: uid,
+    title: String(notification.title || 'TR System notification').slice(0, 120),
+    body: String(notification.body || '').slice(0, 500),
+    type: String(data.type || 'system'),
+    data,
+    read: false,
+    createdAt: FieldValue.serverTimestamp()
+  })));
   const docs = await Promise.all(unique.map(uid => db.doc(`deviceTokens/${uid}`).get()));
   const tokens = docs.flatMap(d => d.exists ? (d.data().tokens || []) : []);
-  if (!tokens.length) return;
-  await getMessaging().sendEachForMulticast({
-    tokens,
-    notification,
-    data: Object.fromEntries(Object.entries(data).map(([k,v]) => [k, String(v)]))
-  });
+  if (tokens.length) {
+    await getMessaging().sendEachForMulticast({
+      tokens,
+      notification,
+      data: Object.fromEntries(Object.entries(data).map(([k,v]) => [k, String(v)]))
+    });
+  }
 }
 async function audit(actorUid, action, target, details = {}) {
   await db.collection('auditLogs').add({
@@ -192,7 +202,7 @@ exports.approveLocationShare = onCall(async (request) => {
     });
   });
   await audit(ownerUid, 'location_share_approved', requestId, { requesterUid: share.requesterUid, recipientUid: share.recipientUid, shareType: share.shareType, durationMinutes: share.durationMinutes });
-  await notifyUsers([share.recipientUid], { title: 'Location sharing approved', body: `Owner approved ${share.shareType} location sharing.` }, { type: 'location_share_approved', requestId });
+  await notifyUsers([share.requesterUid, share.recipientUid], { title: 'Location sharing approved', body: `Owner approved ${share.shareType} location sharing.` }, { type: 'location_share_approved', requestId });
   return { ok: true, expiresAt: expiresAt.toDate().toISOString() };
 });
 
@@ -227,7 +237,7 @@ exports.revokeLocationShare = onCall(async (request) => {
     tx.update(grantRef, { status: 'revoked', revokedBy: ownerUid, revokedAt: FieldValue.serverTimestamp(), revokeReason: String(reason).slice(0, 300) });
   });
   await audit(ownerUid, 'location_share_revoked', `${driverUid}_${recipientUid}`, { driverUid, recipientUid, reason: String(reason).slice(0, 300) });
-  await notifyUsers([recipientUid], { title: 'Location sharing ended', body: 'The Owner revoked this location-sharing permission.' }, { type: 'location_share_revoked' });
+  await notifyUsers([driverUid, recipientUid], { title: 'Location sharing ended', body: 'The Owner revoked this location-sharing permission.' }, { type: 'location_share_revoked' });
   return { ok: true };
 });
 
