@@ -182,7 +182,12 @@ exports.completeTrip = onCall(async (request) => {
     if (!snap.exists) throw new HttpsError('not-found', 'Trip not found.');
     if (snap.data().status === 'completed') throw new HttpsError('failed-precondition', 'Trip is already completed.');
     driverUid = snap.data().driverUid || null;
+    const stateRef = driverUid ? db.doc(`driverTrackingState/${driverUid}`) : null;
+    const stateSnap = stateRef ? await tx.get(stateRef) : null;
     tx.update(ref, { status: 'completed', completedBy: ownerUid, completedAt: FieldValue.serverTimestamp(), completionNote: String(completionNote).slice(0, 500) });
+    if (stateSnap && stateSnap.exists && stateSnap.data().activeTripId === tripId) {
+      tx.update(stateRef, { activeTripId: null, movingSamples: 0, updatedAt: FieldValue.serverTimestamp() });
+    }
   });
   await audit(ownerUid, 'trip_completed_by_owner', tripId, { driverUid, completionNote: String(completionNote).slice(0, 500) });
   if (driverUid) await notifyUsers([driverUid], { title: 'Trip completed', body: 'The Owner marked your trip as completed.' }, { type: 'trip_completed', tripId });
