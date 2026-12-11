@@ -315,6 +315,51 @@ test('three sustained accurate moving GPS samples automatically create one activ
   assert.equal(tracking.movingSamples, 3);
 });
 
+test('GPS tracking recovers an existing active trip when tracking state is missing', async () => {
+  await seedDrivers();
+  const tripRef = db.doc('trips/existing-active-trip');
+  await tripRef.set({ driverUid: 'driver-a', status: 'active', lastLatitude: 14.4, lastLongitude: 79.9 });
+  const now = Date.now();
+  const result = await call(functions.submitDriverGps, {
+    latitude: 14.4426, longitude: 79.9865, accuracy: 10,
+    speedKmh: 18, heading: 90, locationTimestampMs: now
+  }, driverAuth('driver-a'));
+  assert.equal(result.tripStarted, false);
+  const trips = await db.collection('trips').where('driverUid', '==', 'driver-a').where('status', '==', 'active').get();
+  assert.equal(trips.size, 1);
+  assert.equal((await tripRef.get()).data().lastLatitude, 14.4426);
+  assert.equal((await db.doc('driverTrackingState/driver-a').get()).data().activeTripId, tripRef.id);
+});
+
+test('a GPS interruption resets start evidence but preserves the active trip without creating a duplicate', async () => {
+  await seedDrivers();
+  const tripRef = db.doc('trips/trip-survives-gap');
+  await tripRef.set({ driverUid: 'driver-a', status: 'active' });
+  await db.doc('driverTrackingState/driver-a').set({
+    driverUid: 'driver-a', activeTripId: tripRef.id,
+    movingSamples: 2, movingSinceMs: Date.now() - 60_000,
+    lastMovingSampleAtMs: Date.now() - 30_000
+  });
+  const now = Date.now();
+  const gapResult = await call(functions.submitDriverGps, {
+    latitude: 14.4430, longitude: 79.9870, accuracy: 10,
+    speedKmh: 18, heading: 90, locationTimestampMs: now
+  }, driverAuth('driver-a'));
+  assert.equal(gapResult.tripStarted, false);
+  assert.equal((await db.doc('driverTrackingState/driver-a').get()).data().movingSamples, 1);
+  const samples = [now + 30_000, now + 60_000, now + 90_000];
+  for (const timestamp of samples) {
+    await call(functions.submitDriverGps, {
+      latitude: 14.4430, longitude: 79.9870, accuracy: 10,
+      speedKmh: 18, heading: 90, locationTimestampMs: timestamp
+    }, driverAuth('driver-a'));
+  }
+  const activeTrips = await db.collection('trips').where('driverUid', '==', 'driver-a').where('status', '==', 'active').get();
+  assert.equal(activeTrips.size, 1);
+  assert.equal(activeTrips.docs[0].id, tripRef.id);
+  assert.equal((await db.doc('driverTrackingState/driver-a').get()).data().activeTripId, tripRef.id);
+});
+
 test('Owner completes an active trip, clears matching tracking state and notifies its Driver', async () => {
   await seedDrivers();
   const tripRef = db.doc('trips/trip-complete-1');
