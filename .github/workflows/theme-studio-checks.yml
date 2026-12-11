@@ -1,0 +1,19 @@
+name: Theme Studio checks
+on:
+  push:
+    paths:
+      - "theme-studio/**"
+      - ".github/workflows/theme-studio-checks.yml"
+  pull_request:
+    paths:
+      - "theme-studio/**"
+      - ".github/workflows/theme-studio-checks.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test theme-studio/theme-engine.test.mjs
