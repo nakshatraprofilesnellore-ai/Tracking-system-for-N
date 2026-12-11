@@ -38,7 +38,8 @@ class LocationTrackingService : Service() {
                     "longitude" to location.longitude,
                     "accuracy" to location.accuracy.toDouble(),
                     "speedKmh" to if (location.hasSpeed()) location.speed * 3.6 else null,
-                    "heading" to if (location.hasBearing()) location.bearing.toDouble() else null
+                    "heading" to if (location.hasBearing()) location.bearing.toDouble() else null,
+                    "locationTimestampMs" to location.time
                 )
                 functions.getHttpsCallable("submitDriverGps").call(payload)
                     .addOnSuccessListener { updateNotification("Location updates are being sent securely.") }
