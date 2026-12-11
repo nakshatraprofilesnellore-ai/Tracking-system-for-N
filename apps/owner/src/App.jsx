@@ -79,8 +79,8 @@ function FleetMonitor({mode}){
  ];return ()=>stops.forEach(x=>x());},[]);
  const driverName=uid=>{const d=drivers.find(x=>x.uid===uid);return d?.displayName||d?.email||'Unknown Driver'};
  const vehicleName=g=>g.vehicleRegistration||vehicles.find(v=>v.assignedDriverUid===g.driverUid)?.registrationNumber||'Not assigned';
- const fixAge=g=>{const stamp=g.locationTimestamp||g.receivedAt;return stamp?.toDate?Math.max(0,Math.floor((Date.now()-stamp.toDate().getTime())/1000)):null};
- const receivedAge=g=>g.receivedAt?.toDate?Math.max(0,Math.floor((Date.now()-g.receivedAt.toDate().getTime())/1000)):null;
+ const fixAge=g=>{const stamp=g.locationTimestamp||g.receivedAt;const ms=stamp?.toDate?stamp.toDate().getTime():stamp instanceof Date?stamp.getTime():typeof stamp==='number'?stamp:typeof stamp==='string'?Date.parse(stamp):NaN;return Number.isFinite(ms)?Math.max(0,Math.floor((Date.now()-ms)/1000)):null};
+ const receivedAge=g=>{const stamp=g.receivedAt;const ms=stamp?.toDate?stamp.toDate().getTime():stamp instanceof Date?stamp.getTime():typeof stamp==='number'?stamp:typeof stamp==='string'?Date.parse(stamp):NaN;return Number.isFinite(ms)?Math.max(0,Math.floor((Date.now()-ms)/1000)):null};
  const age=fixAge;
  const gpsStatus=g=>{const n=fixAge(g);return n===null?'Unknown':n<=120?'Live':n<=600?'Stale':'Offline'};
  const activeTrips=trips.filter(t=>t.status!=='completed');
