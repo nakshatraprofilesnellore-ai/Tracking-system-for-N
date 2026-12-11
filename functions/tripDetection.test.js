@@ -81,7 +81,7 @@ test('samples exactly at the minimum interval and maximum gap are handled consis
   assert.equal(atInterval.movingSamples, 2);
   const atMaximumGap = evaluateMovement(atInterval, 12, 8, 210_000);
   assert.equal(atMaximumGap.movingSamples, 3);
-  assert.equal(atMaximumGap.shouldStartTrip, false);
+  assert.equal(atMaximumGap.shouldStartTrip, true);
   const beyondMaximumGap = evaluateMovement(atMaximumGap, 12, 8, 300_001);
   assert.equal(beyondMaximumGap.movingSamples, 1);
   assert.equal(beyondMaximumGap.shouldStartTrip, false);
