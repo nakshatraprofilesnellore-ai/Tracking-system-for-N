@@ -1,0 +1,219 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'demo-nakshatra-location-rules';
+process.env.GOOGLE_CLOUD_PROJECT = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT;
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('FIRESTORE_EMULATOR_HOST is required; run this suite through the Firestore Emulator.');
+}
+
+const functions = require('./index');
+const { getFirestore, Timestamp } = require('firebase-admin/firestore');
+const { getApps, getApp } = require('firebase-admin/app');
+const db = getFirestore();
+
+const ownerAuth = { uid: 'owner-1', token: { owner: true } };
+const driverAuth = uid => ({ uid, token: { role: 'driver' } });
+
+async function clearCollection(name) {
+  const snap = await db.collection(name).get();
+  if (snap.empty) return;
+  const batch = db.batch();
+  snap.docs.forEach(doc => batch.delete(doc.ref));
+  await batch.commit();
+}
+
+async function reset() {
+  for (const name of [
+    'drivers', 'ownerSettings', 'locationShareRequests',
+    'locationShareGrants', 'gpsLocations', 'userNotifications', 'auditLogs'
+  ]) await clearCollection(name);
+}
+
+async function seedDrivers() {
+  await db.doc('drivers/driver-a').set({ uid: 'driver-a', status: 'active', displayName: 'Driver A' });
+  await db.doc('drivers/driver-b').set({ uid: 'driver-b', status: 'active', displayName: 'Driver B' });
+  await db.doc('ownerSettings/main').set({ ownerUid: 'owner-1' });
+}
+
+async function call(fn, data, auth) {
+  return fn.run({ data, auth });
+}
+
+async function expectCallableCode(promise, code) {
+  await assert.rejects(promise, error => error && error.code === code);
+}
+
+test.beforeEach(reset);
+test.after(async () => {
+  await reset();
+  const app = getApps().find(item => item.name === '[DEFAULT]') || getApp();
+  await app.delete();
+});
+
+test('Driver request creates a pending request and notifies only the configured Owner', async () => {
+  await seedDrivers();
+  const result = await call(functions.submitLocationShareRequest, {
+    recipientUid: 'driver-b', shareType: 'live', durationMinutes: 45
+  }, driverAuth('driver-a'));
+
+  assert.equal(result.status, 'pending');
+  const request = await db.doc(`locationShareRequests/${result.requestId}`).get();
+  assert.equal(request.data().requesterUid, 'driver-a');
+  assert.equal(request.data().recipientUid, 'driver-b');
+  assert.equal(request.data().status, 'pending');
+
+  const notices = await db.collection('userNotifications').get();
+  assert.equal(notices.size, 1);
+  assert.equal(notices.docs[0].data().userUid, 'owner-1');
+  assert.equal(notices.docs[0].data().type, 'location_share_requested');
+  const audit = await db.collection('auditLogs').where('action', '==', 'location_share_requested').get();
+  assert.equal(audit.size, 1);
+});
+
+test('non-Owner cannot approve a request and no grant or notification is created', async () => {
+  await seedDrivers();
+  await db.doc('locationShareRequests/request-1').set({
+    requesterUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', durationMinutes: 60, status: 'pending'
+  });
+
+  await expectCallableCode(
+    call(functions.approveLocationShare, { requestId: 'request-1' }, driverAuth('driver-a')),
+    'permission-denied'
+  );
+  assert.equal((await db.doc('locationShareRequests/request-1').get()).data().status, 'pending');
+  assert.equal((await db.collection('locationShareGrants').get()).size, 0);
+  assert.equal((await db.collection('userNotifications').get()).size, 0);
+});
+
+test('Owner approval atomically creates a live grant and notifies only the two involved Drivers', async () => {
+  await seedDrivers();
+  await db.doc('locationShareRequests/request-1').set({
+    requesterUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', durationMinutes: 60, status: 'pending'
+  });
+
+  const result = await call(functions.approveLocationShare, { requestId: 'request-1' }, ownerAuth);
+  assert.equal(result.ok, true);
+  assert.ok(Number.isFinite(Date.parse(result.expiresAt)));
+
+  const request = (await db.doc('locationShareRequests/request-1').get()).data();
+  assert.equal(request.status, 'approved');
+  assert.equal(request.decidedBy, 'owner-1');
+
+  const grant = (await db.doc('locationShareGrants/driver-a_driver-b').get()).data();
+  assert.equal(grant.status, 'approved');
+  assert.equal(grant.shareType, 'live');
+  assert.equal(grant.approvedBy, 'owner-1');
+  assert.equal(grant.requestId, 'request-1');
+
+  const notices = await db.collection('userNotifications').get();
+  assert.deepEqual(notices.docs.map(doc => doc.data().userUid).sort(), ['driver-a', 'driver-b']);
+  assert.ok(notices.docs.every(doc => doc.data().type === 'location_share_approved'));
+  const audit = await db.collection('auditLogs').where('action', '==', 'location_share_approved').get();
+  assert.equal(audit.size, 1);
+});
+
+test('Owner approval refuses a disabled Driver and leaves the request pending', async () => {
+  await seedDrivers();
+  await db.doc('drivers/driver-b').update({ status: 'disabled' });
+  await db.doc('locationShareRequests/request-disabled').set({
+    requesterUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', durationMinutes: 60, status: 'pending'
+  });
+
+  await expectCallableCode(
+    call(functions.approveLocationShare, { requestId: 'request-disabled' }, ownerAuth),
+    'failed-precondition'
+  );
+  assert.equal((await db.doc('locationShareRequests/request-disabled').get()).data().status, 'pending');
+  assert.equal((await db.collection('locationShareGrants').get()).size, 0);
+  assert.equal((await db.collection('userNotifications').get()).size, 0);
+});
+
+test('current-location approval stores a fresh snapshot, not an ongoing live grant', async () => {
+  await seedDrivers();
+  await db.doc('gpsLocations/driver-a').set({
+    driverUid: 'driver-a', latitude: 14.4426, longitude: 79.9865,
+    accuracy: 15, locationTimestamp: Timestamp.fromMillis(Date.now())
+  });
+  await db.doc('locationShareRequests/current-1').set({
+    requesterUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'current', durationMinutes: 10, status: 'pending'
+  });
+
+  await call(functions.approveLocationShare, { requestId: 'current-1' }, ownerAuth);
+  const grant = (await db.doc('locationShareGrants/driver-a_driver-b').get()).data();
+  assert.equal(grant.shareType, 'current');
+  assert.equal(grant.locationSnapshot.latitude, 14.4426);
+  assert.equal(grant.locationSnapshot.longitude, 79.9865);
+});
+
+test('Owner rejection records decision and notifies only the two involved Drivers', async () => {
+  await seedDrivers();
+  await db.doc('locationShareRequests/reject-1').set({
+    requesterUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', durationMinutes: 60, status: 'pending'
+  });
+
+  const result = await call(functions.rejectLocationShare, {
+    requestId: 'reject-1', reason: 'Not approved for this delivery'
+  }, ownerAuth);
+  assert.equal(result.ok, true);
+  const request = (await db.doc('locationShareRequests/reject-1').get()).data();
+  assert.equal(request.status, 'rejected');
+  assert.equal(request.decidedBy, 'owner-1');
+  assert.equal(request.rejectionReason, 'Not approved for this delivery');
+
+  const notices = await db.collection('userNotifications').get();
+  assert.deepEqual(notices.docs.map(doc => doc.data().userUid).sort(), ['driver-a', 'driver-b']);
+  assert.ok(notices.docs.every(doc => doc.data().type === 'location_share_rejected'));
+  assert.equal((await db.collection('locationShareGrants').get()).size, 0);
+});
+
+test('Owner revocation marks an approved grant revoked and notifies both involved Drivers', async () => {
+  await seedDrivers();
+  await db.doc('locationShareGrants/driver-a_driver-b').set({
+    driverUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', status: 'approved',
+    expiresAt: Timestamp.fromMillis(Date.now() + 60 * 60 * 1000)
+  });
+
+  const result = await call(functions.revokeLocationShare, {
+    driverUid: 'driver-a', recipientUid: 'driver-b', reason: 'Trip ended'
+  }, ownerAuth);
+  assert.equal(result.ok, true);
+  const grant = (await db.doc('locationShareGrants/driver-a_driver-b').get()).data();
+  assert.equal(grant.status, 'revoked');
+  assert.equal(grant.revokedBy, 'owner-1');
+  assert.equal(grant.revokeReason, 'Trip ended');
+
+  const notices = await db.collection('userNotifications').get();
+  assert.deepEqual(notices.docs.map(doc => doc.data().userUid).sort(), ['driver-a', 'driver-b']);
+  assert.ok(notices.docs.every(doc => doc.data().type === 'location_share_revoked'));
+});
+
+test('a request or grant cannot be decided twice', async () => {
+  await seedDrivers();
+  await db.doc('locationShareRequests/once-1').set({
+    requesterUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', durationMinutes: 60, status: 'pending'
+  });
+  await call(functions.rejectLocationShare, { requestId: 'once-1' }, ownerAuth);
+  await expectCallableCode(
+    call(functions.approveLocationShare, { requestId: 'once-1' }, ownerAuth),
+    'failed-precondition'
+  );
+  assert.equal((await db.collection('userNotifications').get()).size, 2);
+
+  await db.doc('locationShareGrants/driver-a_driver-b').set({
+    driverUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', status: 'approved'
+  });
+  await call(functions.revokeLocationShare, { driverUid: 'driver-a', recipientUid: 'driver-b' }, ownerAuth);
+  await expectCallableCode(
+    call(functions.revokeLocationShare, { driverUid: 'driver-a', recipientUid: 'driver-b' }, ownerAuth),
+    'not-found'
+  );
+});
