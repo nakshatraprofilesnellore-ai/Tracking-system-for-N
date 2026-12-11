@@ -44,6 +44,62 @@ async function audit(actorUid, action, target, details = {}) {
   });
 }
 
+
+exports.registerDriverProfile = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before requesting Driver access.');
+  const uid = request.auth.uid;
+  const email = String(request.auth.token.email || '').trim().toLowerCase();
+  const displayName = String((request.data || {}).displayName || '').trim().slice(0, 100);
+  const phone = String((request.data || {}).phone || '').trim().slice(0, 30);
+  if (!email || !displayName) throw new HttpsError('invalid-argument', 'Name and verified account email are required.');
+  const ref = db.doc(`drivers/${uid}`);
+  const existing = await ref.get();
+  if (existing.exists) return { ok: true, status: existing.data().status || 'pending' };
+  await ref.create({
+    uid, email, displayName, phone,
+    status: 'pending',
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  });
+  await audit(uid, 'driver_access_requested', uid, { email });
+  const owners = await db.collection('ownerSettings').limit(1).get();
+  const ownerUid = owners.empty ? null : owners.docs[0].data().ownerUid;
+  if (ownerUid) await notifyUsers([ownerUid], { title: 'New Driver access request', body: `${displayName} requested access to Drive.` }, { type: 'driver_access_requested', driverUid: uid });
+  return { ok: true, status: 'pending' };
+});
+
+exports.setDriverAccess = onCall(async (request) => {
+  const ownerUid = requireOwner(request);
+  const { driverUid, active } = request.data || {};
+  if (typeof driverUid !== 'string' || typeof active !== 'boolean') {
+    throw new HttpsError('invalid-argument', 'driverUid and active are required.');
+  }
+  const ref = db.doc(`drivers/${driverUid}`);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Driver access request not found.');
+  const user = await require('firebase-admin/auth').getAuth().getUser(driverUid);
+  const claims = { ...(user.customClaims || {}) };
+  if (active) {
+    claims.role = 'driver';
+    delete claims.owner;
+  } else {
+    delete claims.role;
+  }
+  await require('firebase-admin/auth').getAuth().setCustomUserClaims(driverUid, claims);
+  await ref.update({
+    status: active ? 'active' : 'disabled',
+    accessChangedBy: ownerUid,
+    accessChangedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  });
+  await audit(ownerUid, active ? 'driver_access_activated' : 'driver_access_disabled', driverUid);
+  await notifyUsers([driverUid], {
+    title: active ? 'Drive access activated' : 'Drive access disabled',
+    body: active ? 'The Owner approved your Driver access.' : 'Your Driver access was disabled by the Owner.'
+  }, { type: active ? 'driver_access_activated' : 'driver_access_disabled' });
+  return { ok: true, status: active ? 'active' : 'disabled' };
+});
+
 exports.approveLocationShare = onCall(async (request) => {
   const ownerUid = requireOwner(request);
   const { requestId } = request.data || {};
