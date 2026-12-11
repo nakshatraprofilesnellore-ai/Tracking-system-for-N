@@ -30,7 +30,7 @@ const rod = (group, a, b, radius, material) => {
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   group.add(mesh);
 };
-function buildBike(group, paint, dark, glass) {
+function buildBike(group, paint, dark, glass, style = 'Motorcycle') {
   wheel(group, -.9, -.34, 0, .34, dark);
   wheel(group, .9, -.34, 0, .34, dark);
   rod(group, [-.9,-.34,0],[-.25,.05,0],.055,dark);
@@ -45,6 +45,7 @@ function buildBike(group, paint, dark, glass) {
   // Seat, fuel tank, exhaust, mirrors and front lamp add recognizable bike detail.
   box(group,[.54,.12,.34],dark,[-.35,.43,0]);
   box(group,[.42,.24,.38],paint,[.12,.32,0]);
+  if (/scooter/i.test(style)) { box(group,[.48,.46,.48],paint,[.12,.02,0]); box(group,[.3,.12,.5],dark,[.12,-.2,0]); }
   rod(group,[-.72,-.08,.18],[-.12,-.08,.18],.045,makeMaterial('#89949b',.35,.72));
   rod(group,[.94,.66,0],[1.02,.88,0],.025,dark);
   rod(group,[1.02,.88,0],[1.18,.88,.16],.025,dark);
@@ -52,7 +53,7 @@ function buildBike(group, paint, dark, glass) {
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(.12,12,10), new THREE.MeshStandardMaterial({color:'#fff1b8',emissive:'#ffcc66',emissiveIntensity:.55}));
   lamp.position.set(1.13,.48,0); group.add(lamp);
 }
-function buildAuto(group, paint, dark, glass) {
+function buildAuto(group, paint, dark, glass, style = 'Auto Rickshaw') {
   wheel(group,-.72,-.38,.32,.3,dark);
   wheel(group,.82,-.38,.32,.3,dark);
   wheel(group,.05,-.38,-.48,.3,dark);
@@ -67,16 +68,20 @@ function buildAuto(group, paint, dark, glass) {
   box(group,[1.28,.1,.84],dark,[-.12,.76,0]);
   box(group,[.92,.12,.68],dark,[-.18,.08,0]);
   box(group,[1.78,.1,.96],dark,[.02,-.28,0]);
+  if (/cargo/i.test(style)) { box(group,[.9,.42,.86],paint,[-.42,.32,0]); box(group,[.96,.08,.92],dark,[-.42,.08,0]); }
   box(group,[.12,.12,.18],glass,[.91,.04,-.42]);
   box(group,[.12,.12,.18],new THREE.MeshStandardMaterial({color:'#fff0b2',emissive:'#ffca58',emissiveIntensity:.4}),[.91,.04,.42]);
 }
-function buildCar(group, paint, dark, glass) {
+function buildCar(group, paint, dark, glass, style = 'Car') {
   wheel(group,-.72,-.38,.48,.28,dark);
   wheel(group,.72,-.38,.48,.28,dark);
   wheel(group,-.72,-.38,-.48,.28,dark);
   wheel(group,.72,-.38,-.48,.28,dark);
   box(group,[1.9,.38,1.08],paint,[0,-.04,0]);
   box(group,[1.12,.55,.9],paint,[-.08,.39,0]);
+  if (/suv/i.test(style)) box(group,[1.28,.68,.96],paint,[-.08,.43,0]);
+  if (/van/i.test(style)) { box(group,[1.42,.82,.96],paint,[-.12,.48,0]); box(group,[.62,.52,.035],glass,[-.12,.54,.49]); box(group,[.62,.52,.035],glass,[-.12,.54,-.49]); }
+  if (/pickup/i.test(style) || /truck/i.test(style)) { box(group,[.72,.36,1.02],paint,[-.58,.22,0]); box(group,[.78,.08,1.08],dark,[-.58,.03,0]); }
   box(group,[.78,.39,.035],glass,[-.08,.43,.466]);
   box(group,[.78,.39,.035],glass,[-.08,.43,-.466]);
   box(group,[.08,.47,.98],dark,[.47,.37,0]);
@@ -96,7 +101,7 @@ function buildCar(group, paint, dark, glass) {
   rod(group,[.55,.55,.42],[.68,.68,.62],.025,dark);
   rod(group,[.55,.55,-.42],[.68,.68,-.62],.025,dark);
 }
-export function mountVehicle3D(canvas, type, color) {
+export function mountVehicle3D(canvas, type, color, bodyStyle) {
   if (!canvas || canvas.dataset.rendered === 'yes') return () => {};
   let renderer;
   try {
@@ -126,7 +131,7 @@ export function mountVehicle3D(canvas, type, color) {
     const kind = String(type || '4 Wheeler').toLowerCase();
     if (/2\s*-?wheeler|two|bike|scooter|motorcycle/.test(kind)) buildBike(group, paint, dark, glass);
     else if (/3\s*-?wheeler|three|auto|rickshaw/.test(kind)) buildAuto(group, paint, dark, glass);
-    else buildCar(group, paint, dark, glass);
+    else buildCar(group, paint, dark, glass, bodyStyle);
     group.rotation.y = -.35;
     group.rotation.x = .05;
     const ground = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0x243746, transparent: true, opacity: .12 }));
