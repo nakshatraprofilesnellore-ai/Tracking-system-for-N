@@ -266,7 +266,7 @@ exports.completeTrip = onCall(async (request) => {
     const stateSnap = stateRef ? await tx.get(stateRef) : null;
     tx.update(ref, { status: 'completed', completedBy: ownerUid, completedAt: FieldValue.serverTimestamp(), completionNote: String(completionNote).slice(0, 500) });
     if (stateSnap && stateSnap.exists && stateSnap.data().activeTripId === tripId) {
-      tx.update(stateRef, { activeTripId: null, movingSamples: 0, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(stateRef, { activeTripId: null, movingSamples: 0, movingSinceMs: null, lastMovingSampleAtMs: null, updatedAt: FieldValue.serverTimestamp() });
     }
   });
   await audit(ownerUid, 'trip_completed_by_owner', tripId, { driverUid, completionNote: String(completionNote).slice(0, 500) });
