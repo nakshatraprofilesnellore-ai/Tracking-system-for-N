@@ -25,3 +25,16 @@
 .approve-btn{background:#eaf7f0;color:#287b53}.disable-btn{background:#fff0ed;color:#bd4d39}
 .approve-btn:disabled,.disable-btn:disabled{opacity:.55;cursor:wait}.empty-state.compact{height:190px}
 @media(max-width:700px){.auth-card{padding:24px}.driver-summary{gap:8px}.driver-summary>div{padding:12px;display:grid;gap:6px}.driver-summary b{font-size:20px}.driver-row{flex-wrap:wrap;gap:9px}.driver-main{flex-basis:calc(100% - 52px)}.status-tag{margin-left:47px}.driver-actions{margin-left:auto}.driver-toolbar{align-items:center}}
+
+/* Owner vehicle register */
+.vehicle-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.vehicle-form label{display:grid;gap:7px;color:#596271;font-size:11px;font-weight:700}
+.vehicle-form input,.vehicle-form select{width:100%;border:1px solid #dfe3e8;border-radius:9px;padding:11px 12px;background:#fff;color:#303947;font:inherit;font-weight:400;outline:none}
+.vehicle-form input:focus,.vehicle-form select:focus{border-color:#e96d36;box-shadow:0 0 0 3px #e96d361c}
+.vehicle-form-actions{display:flex;align-items:center;gap:9px;grid-column:1/-1}
+.vehicle-table-wrap{overflow-x:auto;margin-top:15px}
+.vehicle-table{width:100%;border-collapse:collapse;min-width:760px;text-align:left}
+.vehicle-table th{font-size:10px;letter-spacing:.4px;color:#929aa5;font-weight:700;background:#fafbfc}
+.vehicle-table th,.vehicle-table td{padding:13px 10px;border-bottom:1px solid #eff1f3;font-size:11px}
+.vehicle-table td{color:#68717d}.vehicle-table td b{color:#303947}.edit-btn{border:0;border-radius:8px;padding:8px 10px;background:#eef3fb;color:#41658e;font-size:10px;font-weight:700;cursor:pointer}
+@media(max-width:700px){.vehicle-form{grid-template-columns:1fr}.vehicle-form-actions{grid-column:auto}.vehicle-summary>div{min-width:0}}
