@@ -2,6 +2,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
+const { validLocationTimestamp, evaluateMovement } = require('./tripDetection');
 
 initializeApp();
 const db = getFirestore();
@@ -276,27 +277,30 @@ exports.completeTrip = onCall(async (request) => {
 exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
   const driverUid = requireDriver(request);
   await assertActiveDriver(driverUid);
-  const { latitude, longitude, accuracy, speedKmh = null, heading = null } = request.data || {};
+  const { latitude, longitude, accuracy, speedKmh = null, heading = null, locationTimestampMs } = request.data || {};
   if (![latitude, longitude, accuracy].every(Number.isFinite)
     || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
     || accuracy < 0 || accuracy > 10000
     || (speedKmh !== null && (!Number.isFinite(speedKmh) || speedKmh < 0 || speedKmh > 300))
-    || (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading >= 360))) {
-    throw new HttpsError('invalid-argument', 'GPS coordinates or sensor values are invalid.');
+    || (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading >= 360))
+    || !validLocationTimestamp(locationTimestampMs)) {
+    throw new HttpsError('invalid-argument', 'GPS coordinates, timestamp, or sensor values are invalid or stale.');
   }
   const now = FieldValue.serverTimestamp();
+  const locationTime = Timestamp.fromMillis(locationTimestampMs);
   const gpsRef = db.doc(`gpsLocations/${driverUid}`);
   const trackingRef = db.doc(`driverTrackingState/${driverUid}`);
   const driver = await assertActiveDriver(driverUid);
   const vehicleSnap = await db.collection('vehicles')
     .where('assignedDriverUid', '==', driverUid).limit(1).get();
   const vehicle = vehicleSnap.empty ? null : vehicleSnap.docs[0];
-  const isMoving = speedKmh !== null && speedKmh >= 8;
+  const isMoving = speedKmh !== null && speedKmh >= 8 && accuracy <= 100;
   let tripStarted = false;
   await db.runTransaction(async tx => {
     const stateSnap = await tx.get(trackingRef);
     const state = stateSnap.exists ? stateSnap.data() : {};
-    const movingSamples = isMoving ? Math.min((state.movingSamples || 0) + 1, 3) : 0;
+    const movement = evaluateMovement(state, speedKmh, accuracy, locationTimestampMs);
+    const movingSamples = movement.movingSamples;
     let activeTripId = state.activeTripId || null;
     let tripRef = activeTripId ? db.doc(`trips/${activeTripId}`) : null;
     let tripSnap = tripRef ? await tx.get(tripRef) : null;
@@ -305,7 +309,7 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
       tripRef = null;
       tripSnap = null;
     }
-    if (!activeTripId && movingSamples >= 2) {
+    if (!activeTripId && movement.shouldStartTrip) {
       tripRef = db.collection('trips').doc();
       activeTripId = tripRef.id;
       tripStarted = true;
@@ -336,6 +340,8 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
       driverUid,
       activeTripId,
       movingSamples,
+      movingSinceMs: movement.movingSinceMs,
+      lastMovingSampleAtMs: movement.lastMovingSampleAtMs,
       lastSpeedKmh: speedKmh,
       lastGpsAt: FieldValue.serverTimestamp(),
       stoppedSince: isMoving ? null : (state.stoppedSince || FieldValue.serverTimestamp()),
@@ -343,7 +349,7 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
     }, { merge: true });
     tx.set(gpsRef, {
       driverUid, latitude, longitude, accuracy, speedKmh, heading,
-      source: 'driver_app', receivedAt: now, locationTimestamp: now, state: 'live',
+      source: 'driver_app', receivedAt: now, locationTimestamp: locationTime, state: 'live',
       vehicleId: vehicle ? vehicle.id : null,
       vehicleRegistration: vehicle ? (vehicle.data().registrationNumber || null) : null
     }, { merge: true });
