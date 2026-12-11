@@ -212,15 +212,17 @@ exports.rejectLocationShare = onCall(async (request) => {
   if (typeof requestId !== 'string' || !requestId.trim()) throw new HttpsError('invalid-argument', 'A valid requestId is required.');
   const ref = db.doc(`locationShareRequests/${requestId}`);
   let recipientUid = null;
+  let requesterUid = null;
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError('not-found', 'Share request not found.');
     if (snap.data().status !== 'pending') throw new HttpsError('failed-precondition', 'This request has already been decided.');
     recipientUid = snap.data().recipientUid;
+    requesterUid = snap.data().requesterUid;
     tx.update(ref, { status: 'rejected', decidedBy: ownerUid, decidedAt: FieldValue.serverTimestamp(), rejectionReason: String(reason).slice(0, 300) });
   });
   await audit(ownerUid, 'location_share_rejected', requestId, { reason: String(reason).slice(0, 300) });
-  await notifyUsers([recipientUid], { title: 'Location sharing request declined', body: 'The Owner did not approve this request.' }, { type: 'location_share_rejected', requestId });
+  await notifyUsers([requesterUid, recipientUid], { title: 'Location sharing request declined', body: 'The Owner did not approve this request.' }, { type: 'location_share_rejected', requestId });
   return { ok: true };
 });
 
