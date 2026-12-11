@@ -83,3 +83,5 @@
 @keyframes markerBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes modelHover{0%,100%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(0)}50%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.float-marker,.float-marker.live .float-model{animation:none!important}}
+
+.vehicle-colour-dot{display:inline-block;vertical-align:middle;width:11px;height:11px;border-radius:50%;border:1px solid #172b3a30;box-shadow:0 1px 3px #172b3a25;margin-right:5px}
