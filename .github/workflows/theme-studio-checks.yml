@@ -1,19 +1,30 @@
-name: Theme Studio checks
+name: Application and Theme Studio checks
 on:
   push:
     paths:
+      - "apps/**"
       - "theme-studio/**"
+      - "firebase/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/theme-studio-checks.yml"
   pull_request:
     paths:
+      - "apps/**"
       - "theme-studio/**"
+      - "firebase/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/theme-studio-checks.yml"
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm --prefix theme-studio test
+          cache: npm
+      - run: npm install
+      - run: npm run build
+      - run: npm test
