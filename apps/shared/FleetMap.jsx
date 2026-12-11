@@ -74,7 +74,7 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       const visual = person ? personVisual(safePhoto(p.photoURL), p.initials) : '<span class="vehicle-svg-fallback">' + vehicleSvg(p.vehicleType, p.vehicleColor) + '</span><canvas class="vehicle-3d-canvas" width="88" height="62" aria-label="3D vehicle model"></canvas>';
       const model = '<div class="float-marker ' + (person ? 'person-marker' : 'vehicle-marker') + ' ' + escapeHtml(status) + '">' +
         '<div class="float-shadow"></div><div class="float-model">' + visual + '</div>' +
-        '<div class="float-label"><b>' + name + '</b><span>' + sub + '</span></div></div>';
+        '<div class="float-label"><b>' + name + '</b><span>' + sub + '</span><em class="float-status-label">' + escapeHtml(p.status || 'Unknown') + '</em></div></div>';
       const icon = L.divIcon({ className: 'fleet-div-icon', html: model, iconSize: [164, 82], iconAnchor: [82, 73] });
       const marker = L.marker([Number(p.latitude), Number(p.longitude)], { icon }).addTo(layer.current);
       if (!person) { const canvas = marker.getElement()?.querySelector('.vehicle-3d-canvas'); if (canvas) modelCleanups.current.push(mountVehicle3D(canvas, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle)); }
