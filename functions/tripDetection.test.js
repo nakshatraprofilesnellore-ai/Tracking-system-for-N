@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validLocationTimestamp, evaluateMovement } = require('./tripDetection');
+const { validLocationTimestamp, validGpsSnapshot, evaluateMovement } = require('./tripDetection');
 
 test('rejects stale and future GPS timestamps', () => {
   assert.equal(validLocationTimestamp(1_000, 121_001), false);
@@ -34,4 +34,21 @@ test('rapid duplicate samples do not count as separate evidence', () => {
   let state = evaluateMovement({}, 12, 8, 100_000);
   state = evaluateMovement(state, 12, 8, 105_000);
   assert.equal(state.movingSamples, 1);
+});
+
+
+test('current-location shares require a fresh, valid GPS snapshot', () => {
+  const now = 200_000;
+  const fresh = {
+    latitude: 14.4426,
+    longitude: 79.9865,
+    accuracy: 12,
+    locationTimestamp: 190_000
+  };
+  assert.equal(validGpsSnapshot(fresh, now), true);
+  assert.equal(validGpsSnapshot({ ...fresh, locationTimestamp: 70_000 }, now), false);
+  assert.equal(validGpsSnapshot({ ...fresh, latitude: 91 }, now), false);
+  assert.equal(validGpsSnapshot({ ...fresh, longitude: '' }, now), false);
+  assert.equal(validGpsSnapshot({ ...fresh, accuracy: -1 }, now), false);
+  assert.equal(validGpsSnapshot({ ...fresh, locationTimestamp: undefined }, now), false);
 });
