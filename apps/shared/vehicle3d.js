@@ -107,7 +107,8 @@ export function mountVehicle3D(canvas, type, color) {
     scene.add(ground);
     renderer.render(scene, camera);
     canvas.dataset.rendered = 'yes';
-    return () => { renderer.dispose(); scene.traverse(obj => { obj.geometry?.dispose?.(); if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose()); else obj.material?.dispose?.(); }); delete canvas.dataset.rendered; };
+    canvas.parentElement?.classList.add('webgl-ready');
+    return () => { renderer.dispose(); scene.traverse(obj => { obj.geometry?.dispose?.(); if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose()); else obj.material?.dispose?.(); }); delete canvas.dataset.rendered; canvas.parentElement?.classList.remove('webgl-ready'); };
   } catch {
     renderer?.dispose?.();
     canvas.dataset.renderFailed = 'yes';
