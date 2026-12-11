@@ -30,6 +30,8 @@ function NotificationsCenter({user}){
 }
 
 function LocationShareApprovals(){
+ const [clock,setClock]=useState(Date.now());
+ useEffect(()=>{const t=setInterval(()=>setClock(Date.now()),30000);return()=>clearInterval(t)},[]);
  const [requests,setRequests]=useState([]),[grants,setGrants]=useState([]),[drivers,setDrivers]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState('');
  useEffect(()=>{const stops=[
  onSnapshot(collection(db,'locationShareRequests'),s=>setRequests(s.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0))),e=>setError(e.message)),
@@ -40,7 +42,7 @@ function LocationShareApprovals(){
  async function decide(kind,r){const reason=kind==='reject'?window.prompt('Optional reason for rejecting this request:',''):'';if(reason===null)return;setBusy(r.id);setError('');try{await httpsCallable(functions,kind==='approve'?'approveLocationShare':'rejectLocationShare')({requestId:r.id,...(kind==='reject'?{reason}:{})});}catch(e){setError(e.message||'Could not process sharing request.')}finally{setBusy('')}}
  async function revoke(g){const reason=window.prompt('Optional reason for revoking this permission:','');if(reason===null)return;setBusy(g.id);setError('');try{await httpsCallable(functions,'revokeLocationShare')({driverUid:g.driverUid,recipientUid:g.recipientUid,reason});}catch(e){setError(e.message||'Could not revoke sharing permission.')}finally{setBusy('')}}
  const pending=requests.filter(r=>r.status==='pending');
- const active=grants.filter(g=>g.status==='approved'&&(!g.expiresAt?.toDate||g.expiresAt.toDate().getTime()>Date.now()));
+ const active=grants.filter(g=>g.status==='approved'&&g.expiresAt?.toDate&&g.expiresAt.toDate().getTime()>clock);
  return <><div className="driver-summary"><div><span>Pending approvals</span><b>{pending.length}</b></div><div><span>Active permissions</span><b>{active.length}</b></div><div><span>Past requests</span><b>{requests.filter(r=>r.status!=='pending').length}</b></div></div>{error&&<div className="inline-error">{error}</div>}
  <section className="panel"><div className="panel-heading"><div><h2>Location-sharing requests</h2><p>No Driver location is shared until you approve a request.</p></div><span className="soft-tag">{pending.length} awaiting review</span></div>
  {pending.length===0?<div className="table-empty">No pending location-sharing requests.</div>:<div className="monitor-list">{pending.map(r=><article className="share-request-row" key={r.id}><div className="monitor-driver"><b>{r.requesterName||name(r.requesterUid)} <span className="share-arrow">→</span> {r.recipientName||name(r.recipientUid)}</b><span>{r.shareType==='live'?'Live location':'Current location'} · {r.durationMinutes} minutes</span><small>Requested: {dateLabel(r.createdAt)}</small></div><div className="driver-actions"><button className="approve-btn" disabled={busy===r.id} onClick={()=>decide('approve',r)}>{busy===r.id?'Saving…':'Approve'}</button><button className="disable-btn" disabled={busy===r.id} onClick={()=>decide('reject',r)}>Reject</button></div></article>)}</div>}</section>
