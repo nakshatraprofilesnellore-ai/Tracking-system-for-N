@@ -112,9 +112,7 @@ export function mountVehicle3D(canvas, type, color, bodyStyle) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(32, 88 / 62, .1, 30);
-    camera.position.set(3.1, 2.5, 4.5);
-    camera.lookAt(0, .05, 0);
+    const camera = new THREE.PerspectiveCamera(32, 88 / 62, .1, 50);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x64717b, 2.0));
     const key = new THREE.DirectionalLight(0xffffff, 2.1);
     key.position.set(3, 5, 4);
@@ -134,9 +132,20 @@ export function mountVehicle3D(canvas, type, color, bodyStyle) {
     else buildCar(group, paint, dark, glass, bodyStyle);
     group.rotation.y = -.35;
     group.rotation.x = .05;
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0x243746, transparent: true, opacity: .12 }));
+    // Frame every body style from its real geometry bounds so tall vans, pickups,
+    // scooters and three-wheelers stay fully visible in the same map marker.
+    const bounds = new THREE.Box3().setFromObject(group);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    group.position.sub(center);
+    const maxDimension = Math.max(size.x, size.y, size.z, .5);
+    const distance = maxDimension / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.38;
+    camera.position.set(distance * .68, distance * .48, distance * 1.02);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(Math.max(size.x, size.z) * .78, 32), new THREE.MeshBasicMaterial({ color: 0x243746, transparent: true, opacity: .12 }));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -.72;
+    ground.position.y = bounds.min.y - center.y - .025;
     scene.add(ground);
     renderer.render(scene, camera);
     canvas.dataset.rendered = 'yes';
