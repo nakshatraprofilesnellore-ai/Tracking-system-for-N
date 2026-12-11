@@ -26,6 +26,7 @@ const vehicleSvg = (type, color) => {
   return '<svg class="model-svg four-wheeler-model" viewBox="0 0 82 58" role="img" aria-label="Four wheeler"><defs><linearGradient id="carPaint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".3" stop-color="' + paint + '"/><stop offset="1" stop-color="#75422c"/></linearGradient><linearGradient id="carGlass"><stop stop-color="#eafaff"/><stop offset="1" stop-color="#6394a8"/></linearGradient></defs><ellipse cx="41" cy="49" rx="34" ry="4" fill="#152b3b" opacity=".2"/><path d="M9 29L16 24L25 13Q28 10 34 10H52Q58 10 62 17L70 27L74 30V40H8V32Z" fill="url(#carPaint)" stroke="#81452d" stroke-width="1.2"/><path d="M27 15H50Q54 15 57 20L61 26H20L25 17Q26 15 27 15Z" fill="url(#carGlass)" stroke="#fff" stroke-width="1.1"/><path d="M41 15V26" stroke="#fff" stroke-width="1.2" opacity=".8"/><path d="M10 31H72V36H10Z" fill="#713a29" opacity=".28"/><circle cx="22" cy="39" r="8" fill="#17232d"/><circle cx="22" cy="39" r="3.5" fill="#c2cbd0"/><circle cx="61" cy="39" r="8" fill="#17232d"/><circle cx="61" cy="39" r="3.5" fill="#c2cbd0"/><path d="M10 30H15V34H10ZM68 30H73V34H68Z" fill="#fff2be"/></svg>';
 };
 const safePhoto = value => { const url = String(value || ''); return url.startsWith('https://') || url.startsWith('http://') ? url : ''; };
+const finiteMetric = value => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === '') && Number.isFinite(Number(value));
 const personVisual = (photo, initials) => photo
   ? '<img class="profile-photo" src="' + escapeHtml(photo) + '" alt="" referrerpolicy="no-referrer"/>'
   : '<span class="profile-initials">' + escapeHtml(initials || 'DR') + '</span>';
@@ -69,7 +70,7 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       const status = String(p.status || 'Unknown').toLowerCase();
       const name = escapeHtml(p.name || (person ? 'Driver' : 'Vehicle'));
       const sub = escapeHtml(p.subtitle || '');
-      const speed = p.speedKmh !== null && p.speedKmh !== undefined && Number.isFinite(Number(p.speedKmh)) ? Math.round(Number(p.speedKmh)) + ' km/h' : '—';
+      const speed = finiteMetric(p.speedKmh) ? Math.round(Number(p.speedKmh)) + ' km/h' : '—';
       const visual = person ? personVisual(safePhoto(p.photoURL), p.initials) : '<span class="vehicle-svg-fallback">' + vehicleSvg(p.vehicleType, p.vehicleColor) + '</span><canvas class="vehicle-3d-canvas" width="88" height="62" aria-label="3D vehicle model"></canvas>';
       const model = '<div class="float-marker ' + (person ? 'person-marker' : 'vehicle-marker') + ' ' + escapeHtml(status) + '">' +
         '<div class="float-shadow"></div><div class="float-model">' + visual + '</div>' +
@@ -78,7 +79,7 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       const marker = L.marker([Number(p.latitude), Number(p.longitude)], { icon }).addTo(layer.current);
       if (!person) { const canvas = marker.getElement()?.querySelector('.vehicle-3d-canvas'); if (canvas) modelCleanups.current.push(mountVehicle3D(canvas, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle)); }
       marker.bindPopup('<div class="fleet-popup"><b>' + name + '</b><span>' + sub + '</span><small>Status: ' + escapeHtml(p.status || 'Unknown') + ' · Speed: ' + speed + '</small>' +
-        (p.accuracy !== null && p.accuracy !== undefined && Number.isFinite(Number(p.accuracy)) ? '<small>GPS accuracy: ' + Math.round(Number(p.accuracy)) + ' m</small>' : '') +
+        (finiteMetric(p.accuracy) ? '<small>GPS accuracy: ' + Math.round(Number(p.accuracy)) + ' m</small>' : '') +
         (p.registration ? '<small>Registration: ' + escapeHtml(p.registration) + '</small>' : '') + '</div>');
     });
     if (valid.length === 1) map.current.setView([Number(valid[0].latitude), Number(valid[0].longitude)], 15);
