@@ -21,7 +21,7 @@ service cloud.firestore {
     }
 
     match /drivers/{uid} {
-      allow read: if isOwner() || (isActiveDriver() && isSelf(uid));
+      allow read: if isOwner() || isSelf(uid);
       // Driver accounts and role/status are provisioned and managed by trusted Owner tooling.
       allow create, update, delete: if isOwner();
     }
