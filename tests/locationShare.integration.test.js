@@ -7,9 +7,11 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
   throw new Error('FIRESTORE_EMULATOR_HOST is required; run this suite through the Firestore Emulator.');
 }
 
+const { createRequire } = require('node:module');
+const requireFunctions = createRequire(require.resolve('../functions/package.json'));
 const functions = require('../functions/index');
-const { getFirestore, Timestamp } = require('../functions/node_modules/firebase-admin/firestore');
-const { getApps, getApp } = require('../functions/node_modules/firebase-admin/app');
+const { getFirestore, Timestamp } = requireFunctions('firebase-admin/firestore');
+const { getApps, getApp } = requireFunctions('firebase-admin/app');
 const db = getFirestore();
 
 const ownerAuth = { uid: 'owner-1', token: { owner: true } };
