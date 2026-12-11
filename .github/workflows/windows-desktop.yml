@@ -1,0 +1,58 @@
+name: Build Nakshatra Windows desktop installers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/owner/**"
+      - "apps/driver/**"
+      - "apps/windows/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/windows-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installers:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install web workspace dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Owner and Driver web apps
+        run: npm run build
+      - name: Package Owner Windows application
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force apps/windows/owner/web | Out-Null
+          Copy-Item -Path apps/owner/dist/* -Destination apps/windows/owner/web -Recurse -Force
+          Push-Location apps/windows/owner
+          npm install --no-audit --no-fund
+          npm run package:win
+          Pop-Location
+      - name: Package Driver Windows application
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force apps/windows/driver/web | Out-Null
+          Copy-Item -Path apps/driver/dist/* -Destination apps/windows/driver/web -Recurse -Force
+          Push-Location apps/windows/driver
+          npm install --no-audit --no-fund
+          npm run package:win
+          Pop-Location
+      - name: Upload separate Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: nakshatra-windows-installers
+          path: |
+            apps/windows/owner/release/*.exe
+            apps/windows/driver/release/*.exe
+          if-no-files-found: error
+          retention-days: 30
