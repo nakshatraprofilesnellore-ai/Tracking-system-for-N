@@ -1,0 +1,11 @@
+{
+  "name": "nakshatra-profiles-tracking-system",
+  "private": true,
+  "workspaces": ["apps/owner", "apps/driver"],
+  "scripts": {
+    "dev:owner": "npm run dev --workspace @nakshatra/owner",
+    "dev:driver": "npm run dev --workspace @nakshatra/driver",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspace theme-studio"
+  }
+}
