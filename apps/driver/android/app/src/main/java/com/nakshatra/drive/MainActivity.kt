@@ -18,6 +18,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : ComponentActivity() {
     private val requestCode = 410
+    private val notificationRequestCode = 411
     private lateinit var status: TextView
     private lateinit var email: EditText
     private lateinit var password: EditText
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
         root.addView(fullName); root.addView(email); root.addView(password)
         root.addView(Button(this).apply { text = "Sign in"; setOnClickListener { signIn() } })
         root.addView(Button(this).apply { text = "Create Driver account"; setOnClickListener { register() } })
+        root.addView(Button(this).apply { text = "Enable notifications"; setOnClickListener { requestNotificationPermission() } })
         root.addView(Button(this).apply { text = "Enable location tracking"; setOnClickListener { requestTrackingPermissions() } })
         root.addView(status)
         setContentView(root)
@@ -83,8 +85,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestTrackingPermissions() {
         if (auth.currentUser == null) { status.text = "Sign in with your Driver account first."; return }
-        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        val permissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         val missing = permissions.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), requestCode)
         else startTracking()
@@ -92,11 +93,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == this.requestCode) {
+        if (requestCode == notificationRequestCode) {
+            val granted = Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            status.text = if (granted) "Notifications enabled. Driver alerts can appear on this device."
+                else "Notifications are disabled. You can enable them later in Android Settings."
+        } else if (requestCode == this.requestCode) {
             val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (fine || coarse) startTracking() else status.text = "Location permission not granted. Tracking is off."
         }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) {
+            status.text = "Android notification permission is not required on this version."
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            status.text = "Notifications are already enabled on this device."
+            return
+        }
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), notificationRequestCode)
     }
 
     private fun startTracking() {
