@@ -1,0 +1,142 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner() { return signedIn() && request.auth.token.owner == true; }
+    function isDriver() { return signedIn() && request.auth.token.role == 'driver'; }
+    function driverProfile(uid) {
+      return get(/databases/$(database)/documents/drivers/$(uid));
+    }
+    function isActiveDriver() {
+      return isDriver()
+        && exists(/databases/$(database)/documents/drivers/$(request.auth.uid))
+        && driverProfile(request.auth.uid).data.status == 'active';
+    }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function validShareGrant(driverUid, recipientUid) {
+      let grantId = driverUid + '_' + recipientUid;
+      return exists(/databases/$(database)/documents/locationShareGrants/$(grantId))
+        && get(/databases/$(database)/documents/locationShareGrants/$(grantId)).data.status == 'approved'
+        && get(/databases/$(database)/documents/locationShareGrants/$(grantId)).data.expiresAt > request.time;
+    }
+
+    match /drivers/{uid} {
+      allow read: if isOwner() || (isActiveDriver() && isSelf(uid));
+      // Driver accounts and role/status are provisioned and managed by trusted Owner tooling.
+      allow create, update, delete: if isOwner();
+    }
+
+    match /vehicles/{vehicleId} {
+      allow read: if isOwner()
+        || (isActiveDriver() && resource.data.assignedDriverUid == request.auth.uid);
+      allow write: if isOwner();
+    }
+
+    match /deliveries/{deliveryId} {
+      allow read: if isOwner()
+        || (isActiveDriver() && resource.data.assignedDriverUid == request.auth.uid);
+      allow create, delete: if isOwner();
+      allow update: if isOwner()
+        || (isActiveDriver()
+          && resource.data.assignedDriverUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'driverNote', 'deliveredAt', 'proofUrl', 'updatedAt']));
+    }
+
+    match /trips/{tripId} {
+      allow read: if isOwner()
+        || (isActiveDriver() && resource.data.driverUid == request.auth.uid);
+      // Trip start/end and completion are written by trusted server processes or Owner.
+      allow write: if isOwner();
+    }
+
+    match /gpsLocations/{driverUid} {
+      allow read: if isOwner()
+        || (isActiveDriver() && isSelf(driverUid))
+        || (isActiveDriver() && validShareGrant(driverUid, request.auth.uid));
+      // GPS writes must be accepted by a trusted ingestion endpoint/Cloud Function.
+      allow write: if isOwner();
+    }
+
+    match /locationShareRequests/{requestId} {
+      allow create: if isActiveDriver()
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.recipientUid is string
+        && request.resource.data.recipientUid != request.auth.uid
+        && request.resource.data.shareType in ['current', 'live']
+        && request.resource.data.durationMinutes is int
+        && request.resource.data.durationMinutes > 0
+        && request.resource.data.durationMinutes <= 1440;
+      allow read: if isOwner()
+        || (isActiveDriver()
+          && (resource.data.requesterUid == request.auth.uid
+            || resource.data.recipientUid == request.auth.uid));
+      // Only the Owner can approve or reject. Approval must create a separate grant
+      // through trusted backend code after validating the Owner's identity.
+      allow update, delete: if isOwner();
+    }
+
+    match /locationShareGrants/{grantId} {
+      allow read: if isOwner()
+        || (isActiveDriver()
+          && (resource.data.driverUid == request.auth.uid
+            || resource.data.recipientUid == request.auth.uid));
+      // Never allow a driver to self-approve or create a grant.
+      allow create, update, delete: if isOwner();
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isOwner()
+        || (isActiveDriver()
+          && (resource.data.audience == 'all'
+            || request.auth.uid in resource.data.targetDriverUids));
+      allow write: if isOwner();
+    }
+
+    match /messages/{messageId} {
+      allow read: if isOwner()
+        || (isActiveDriver()
+          && (resource.data.senderUid == request.auth.uid
+            || resource.data.recipientUid == request.auth.uid));
+      allow create: if isActiveDriver()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.recipientUid == request.auth.token.ownerUid
+        && request.resource.data.status == 'sent';
+      // Drivers cannot edit or delete sent messages.
+      allow update, delete: if isOwner();
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isOwner()
+        || (isActiveDriver() && resource.data.driverUid == request.auth.uid);
+      allow create: if isActiveDriver()
+        && request.resource.data.driverUid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update, delete: if isOwner();
+    }
+
+    match /moduleVisibility/{docId} {
+      allow read: if isOwner() || isActiveDriver();
+      allow write: if isOwner();
+    }
+
+    match /themeReleases/{releaseId} {
+      allow read: if isOwner()
+        || (isActiveDriver()
+          && resource.data.status == 'published'
+          && resource.data.driverApproved == true);
+      allow write: if isOwner();
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isOwner();
+      // Append-only audit entries are written by trusted backend code.
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
