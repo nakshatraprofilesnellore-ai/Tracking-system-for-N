@@ -86,12 +86,12 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       const popup = '<div class="fleet-popup"><b>' + name + '</b><span>' + sub + '</span><small>Status: ' + escapeHtml(p.status || 'Unknown') + (gpsAgeLabel(p.gpsAgeSeconds) ? ' · GPS fix ' + gpsAgeLabel(p.gpsAgeSeconds) : '') + ' · Speed: ' + speed + '</small>' +
         (finiteMetric(p.accuracy) ? '<small>GPS accuracy: ' + Math.round(Number(p.accuracy)) + ' m</small>' : '') +
         (p.registration ? '<small>Registration: ' + escapeHtml(p.registration) + '</small>' : '') + '</div>';
-      const signature = [model, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle].join('|');
+      const visualSignature = [person ? 'person' : 'vehicle', person ? safePhoto(p.photoURL) : p.vehicleType, person ? p.initials : p.vehicleColor, p.vehicleBodyStyle].join('|');
       let entry = markers.current.get(key);
       if (!entry) {
         const marker = L.marker([Number(p.latitude), Number(p.longitude)], { icon }).addTo(layer.current);
         marker.bindPopup(popup);
-        entry = { marker, signature };
+        entry = { marker, signature: visualSignature };
         markers.current.set(key, entry);
         if (!person) {
           const canvas = marker.getElement()?.querySelector('.vehicle-3d-canvas');
@@ -100,15 +100,29 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       } else {
         entry.marker.setLatLng([Number(p.latitude), Number(p.longitude)]);
         entry.marker.setPopupContent(popup);
-        if (entry.signature !== signature) {
+        if (entry.signature !== visualSignature) {
           const clean = modelCleanups.current.get(key);
           if (clean) clean();
           modelCleanups.current.delete(key);
           entry.marker.setIcon(icon);
-          entry.signature = signature;
+          entry.signature = visualSignature;
           if (!person) {
             const canvas = entry.marker.getElement()?.querySelector('.vehicle-3d-canvas');
             if (canvas) modelCleanups.current.set(key, mountVehicle3D(canvas, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle));
+          }
+        } else {
+          const root = entry.marker.getElement()?.querySelector('.float-marker');
+          if (root) {
+            root.className = 'float-marker ' + (person ? 'person-marker' : 'vehicle-marker') + ' ' + status;
+            const label = root.querySelector('.float-label');
+            if (label) {
+              const title = label.querySelector('b');
+              const detail = label.querySelector('span');
+              const freshness = label.querySelector('.float-status-label');
+              if (title) title.textContent = p.name || (person ? 'Driver' : 'Vehicle');
+              if (detail) detail.textContent = p.subtitle || '';
+              if (freshness) freshness.textContent = (p.status || 'Unknown') + (gpsAgeLabel(p.gpsAgeSeconds) ? ' · ' + gpsAgeLabel(p.gpsAgeSeconds) : '');
+            }
           }
         }
       }
