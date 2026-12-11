@@ -13,7 +13,13 @@ The four clients are intended to share one backend and synchronised business dat
 
 ## Current repository status
 
-The repository currently contains the Theme Studio foundation and its shared theme engine. It does **not** yet contain the complete four-client application or production backend integration.
+The repository now contains initial separate React/Vite shells for the TR System Owner web console and Drive Driver web app, plus the Theme Studio foundation. These are early UI foundations, not complete production apps. Android APKs, Windows installers and the production backend are not yet implemented.
+
+### Application foundations
+- Separate `apps/owner` and `apps/driver` React/Vite projects.
+- Responsive Owner console navigation and operational overview shell.
+- Separate Driver app shell with status, vehicle, delivery, messages and location-sharing entry points.
+- Explicit pending states: the UI does not present placeholder data as real fleet/GPS activity.
 
 ### Theme Studio foundation
 - Eight built-in theme presets, including professional, dark, gradient, glass and minimal styles.
@@ -29,7 +35,7 @@ The repository currently contains the Theme Studio foundation and its shared the
 - Scheduled publication, immutable version history and rollback service.
 - PNG/JPG automatic palette extraction.
 - Theme distribution to the Android and Windows applications.
-- The complete Owner and Driver applications, native Android background GPS service, installers and production deployment.
+- Native Android background GPS service, Windows installers and production deployment.
 
 ## Theme Studio
 See [Theme Studio](./theme-studio/README.md), [schema and publishing contract](./theme-studio/THEME_SCHEMA.md), and [shared engine](./theme-studio/theme-engine.js).
