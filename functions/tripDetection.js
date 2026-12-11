@@ -17,8 +17,10 @@ function evaluateMovement(state = {}, speedKmh, accuracyMeters, timestampMs) {
     movingSinceMs: Number.isFinite(state.movingSinceMs) ? state.movingSinceMs : null,
     lastMovingSampleAtMs: Number.isFinite(state.lastMovingSampleAtMs) ? state.lastMovingSampleAtMs : null
   };
-  if (!Number.isFinite(speedKmh) || speedKmh < MIN_MOVING_SPEED_KMH
-    || !Number.isFinite(accuracyMeters) || accuracyMeters > MAX_GPS_ACCURACY_METERS) {
+  if (!Number.isFinite(timestampMs)
+    || !Number.isFinite(speedKmh) || speedKmh < MIN_MOVING_SPEED_KMH
+    || !Number.isFinite(accuracyMeters) || accuracyMeters < 0
+    || accuracyMeters > MAX_GPS_ACCURACY_METERS) {
     return { movingSamples: 0, movingSinceMs: null, lastMovingSampleAtMs: null, shouldStartTrip: false };
   }
   if (previous.lastMovingSampleAtMs === null
