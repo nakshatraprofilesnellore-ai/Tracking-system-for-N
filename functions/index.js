@@ -312,8 +312,21 @@ exports.completeTrip = onCall(async (request) => {
     if (snap.data().status === 'completed') throw new HttpsError('failed-precondition', 'Trip is already completed.');
     driverUid = snap.data().driverUid || null;
     const stateRef = driverUid ? db.doc(`driverTrackingState/${driverUid}`) : null;
-    const stateSnap = stateRef ? await tx.get(stateRef) : null;
-    tx.update(ref, { status: 'completed', completedBy: ownerUid, completedAt: FieldValue.serverTimestamp(), completionNote: String(completionNote).slice(0, 500) });
+    const gpsRef = driverUid ? db.doc(`gpsLocations/${driverUid}`) : null;
+    const [stateSnap, gpsSnap] = stateRef
+      ? await Promise.all([tx.get(stateRef), tx.get(gpsRef)])
+      : [null, null];
+    const finalGps = gpsSnap && gpsSnap.exists ? gpsSnap.data() : null;
+    tx.update(ref, {
+      status: 'completed',
+      completedBy: ownerUid,
+      completedAt: FieldValue.serverTimestamp(),
+      endedAt: FieldValue.serverTimestamp(),
+      completionNote: String(completionNote).slice(0, 500),
+      ...(finalGps && Number.isFinite(finalGps.latitude) && Number.isFinite(finalGps.longitude)
+        ? { endLatitude: finalGps.latitude, endLongitude: finalGps.longitude }
+        : {})
+    });
     if (stateSnap && stateSnap.exists && stateSnap.data().activeTripId === tripId) {
       tx.update(stateRef, { activeTripId: null, movingSamples: 0, movingSinceMs: null, lastMovingSampleAtMs: null, updatedAt: FieldValue.serverTimestamp() });
     }
@@ -347,7 +360,11 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
   let tripStarted = false;
   let ignoredOutOfOrder = false;
   await db.runTransaction(async tx => {
-    const [gpsSnap, stateSnap] = await Promise.all([tx.get(gpsRef), tx.get(trackingRef)]);
+    const [gpsSnap, stateSnap, activeTripsSnap] = await Promise.all([
+      tx.get(gpsRef),
+      tx.get(trackingRef),
+      tx.get(db.collection('trips').where('driverUid', '==', driverUid).where('status', '==', 'active').limit(1))
+    ]);
     if (gpsSnap.exists) {
       const previousTimestamp = gpsSnap.data().locationTimestamp;
       const previousMs = previousTimestamp?.toMillis
@@ -366,10 +383,16 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
     let activeTripId = state.activeTripId || null;
     let tripRef = activeTripId ? db.doc(`trips/${activeTripId}`) : null;
     let tripSnap = tripRef ? await tx.get(tripRef) : null;
-    if (tripSnap && (!tripSnap.exists || tripSnap.data().status === 'completed')) {
+    if (tripSnap && (!tripSnap.exists || tripSnap.data().status !== 'active')) {
       activeTripId = null;
       tripRef = null;
       tripSnap = null;
+    }
+    // Recover the active trip from history if tracking state was lost or reset.
+    if (!activeTripId && !activeTripsSnap.empty) {
+      tripSnap = activeTripsSnap.docs[0];
+      tripRef = tripSnap.ref;
+      activeTripId = tripSnap.id;
     }
     if (!activeTripId && movement.shouldStartTrip) {
       tripRef = db.collection('trips').doc();
