@@ -14,6 +14,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : ComponentActivity() {
     private val requestCode = 410
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
         if (mail.isBlank() || pass.isBlank()) { status.text = "Enter your email and password."; return }
         auth.signInWithEmailAndPassword(mail, pass).addOnSuccessListener {
             updateStatus()
+            registerPushToken()
         }.addOnFailureListener { status.text = "Sign-in failed: ${it.localizedMessage}" }
     }
 
@@ -69,6 +71,15 @@ class MainActivity : ComponentActivity() {
     private fun updateStatus() {
         status.text = if (auth.currentUser == null) "Not signed in. Create a Driver account or sign in." else
             "Signed in as ${auth.currentUser?.email}. New accounts must be approved by the Owner."
+        if (auth.currentUser != null) registerPushToken()
+    }
+
+    private fun registerPushToken() {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                functions.getHttpsCallable("registerDeviceToken")
+                    .call(mapOf("token" to token, "platform" to "android"))
+            }
     }
 
     private fun requestTrackingPermissions() {
