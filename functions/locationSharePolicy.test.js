@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { HttpsError } = require('firebase-functions/v2/https');
+class HttpsError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
 const {
   requireOwnerUid,
   requireActiveDriverProfile,
