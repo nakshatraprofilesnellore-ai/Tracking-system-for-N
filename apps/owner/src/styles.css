@@ -65,3 +65,21 @@
 .fleet-popup{display:grid;gap:5px;min-width:150px}.fleet-popup b{font:800 12px Manrope;color:#263541}.fleet-popup span,.fleet-popup small{font:10px 'DM Sans',sans-serif;color:#667480}
 .map-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.map-panel-heading h2{font:800 14px Manrope;margin:0;color:#303947}.map-panel-heading p{font-size:10px;color:#89939e;margin:5px 0 0;line-height:1.45}.map-live-tag{white-space:nowrap;border-radius:20px;padding:6px 9px;background:#eaf7f0;color:#32845d;font-size:8px;font-weight:800;letter-spacing:.3px}
 @media(max-width:600px){.fleet-map-wrap{min-height:240px}.map-panel-heading{align-items:flex-start}.float-label{max-width:135px}}
+
+/* Rich 3D-style map models: animated vehicle miniatures and Driver avatars */
+.float-marker{height:82px;width:164px;animation:markerBob 2.8s ease-in-out infinite}
+.float-model{position:absolute;top:0;left:52px;width:60px;height:48px;display:grid;place-items:center;transform:perspective(140px) rotateX(9deg) rotateZ(-3deg);transform-style:preserve-3d;filter:drop-shadow(0 9px 5px #172b3a38);z-index:3}
+.truck-model{width:72px;height:54px;overflow:visible;transform:rotateY(-12deg)}
+.person-marker .float-model{left:64px;top:0;width:36px;height:40px;border-radius:13px;overflow:visible;background:linear-gradient(145deg,#f9fdff,#8abce0);border:2px solid #fff;box-shadow:0 8px 16px #23435a55,inset 0 2px 3px #fff;transform:perspective(130px) rotateX(7deg) rotateZ(-3deg)}
+.profile-photo{width:100%;height:100%;object-fit:cover;border-radius:10px}
+.profile-initials{display:grid;place-items:center;width:100%;height:100%;border-radius:10px;background:linear-gradient(145deg,#e8f5ff,#5596c5);color:#173b57;font:900 12px Manrope,sans-serif;text-shadow:0 1px #fff}
+.float-marker .float-label{top:45px;z-index:4}
+.float-marker .float-shadow{bottom:1px;left:61px;width:42px;height:8px}
+.vehicle-marker .float-model:after{content:'';position:absolute;right:-2px;top:8px;width:5px;height:17px;border-radius:3px;background:#fff7dc;box-shadow:0 0 8px #fff0a6;opacity:.9}
+.person-marker .float-model:after{content:'';position:absolute;inset:-5px;border:1px solid #dff3ff;border-radius:15px;opacity:.6}
+.float-marker.live .float-model{animation:modelHover 2.8s ease-in-out infinite}
+.float-marker.stale .float-model{filter:grayscale(.55) drop-shadow(0 7px 4px #172b3a28)}
+.float-marker.offline .float-model{filter:grayscale(.9);opacity:.75}
+@keyframes markerBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes modelHover{0%,100%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(0)}50%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.float-marker,.float-marker.live .float-model{animation:none!important}}
