@@ -81,8 +81,13 @@ service cloud.firestore {
     }
 
     match /locationShareGrants/{grantId} {
+      // Owners retain audit visibility. Drivers can inspect a grant only while
+      // its approval window is active, including one-time current-location snapshots.
       allow read: if isOwner()
         || (isActiveDriver()
+          && resource.data.status == 'approved'
+          && resource.data.expiresAt is timestamp
+          && resource.data.expiresAt > request.time
           && (resource.data.driverUid == request.auth.uid
             || resource.data.recipientUid == request.auth.uid));
       // Never allow a driver to self-approve or create a grant.
