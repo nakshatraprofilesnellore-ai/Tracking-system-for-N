@@ -42,6 +42,15 @@ function buildBike(group, paint, dark, glass) {
   rod(group,[.94,.66,0],[1.18,.66,0],.045,dark);
   box(group,[.16,.1,.22],glass,[1.08,.48,0]);
   box(group,[.5,.12,.38],dark,[-.62,.18,0]);
+  // Seat, fuel tank, exhaust, mirrors and front lamp add recognizable bike detail.
+  box(group,[.54,.12,.34],dark,[-.35,.43,0]);
+  box(group,[.42,.24,.38],paint,[.12,.32,0]);
+  rod(group,[-.72,-.08,.18],[-.12,-.08,.18],.045,makeMaterial('#89949b',.35,.72));
+  rod(group,[.94,.66,0],[1.02,.88,0],.025,dark);
+  rod(group,[1.02,.88,0],[1.18,.88,.16],.025,dark);
+  rod(group,[1.02,.88,0],[1.18,.88,-.16],.025,dark);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.12,12,10), new THREE.MeshStandardMaterial({color:'#fff1b8',emissive:'#ffcc66',emissiveIntensity:.55}));
+  lamp.position.set(1.13,.48,0); group.add(lamp);
 }
 function buildAuto(group, paint, dark, glass) {
   wheel(group,-.72,-.38,.32,.3,dark);
@@ -54,6 +63,12 @@ function buildAuto(group, paint, dark, glass) {
   box(group,[.08,.66,.82],dark,[.48,.4,0]);
   box(group,[.18,.12,.9],dark,[.05,-.23,0]);
   box(group,[.16,.13,.14],glass,[.91,.03,.42]);
+  // Three-wheeler canopy, passenger bench, bumper and lighting.
+  box(group,[1.28,.1,.84],dark,[-.12,.76,0]);
+  box(group,[.92,.12,.68],dark,[-.18,.08,0]);
+  box(group,[1.78,.1,.96],dark,[.02,-.28,0]);
+  box(group,[.12,.12,.18],glass,[.91,.04,-.42]);
+  box(group,[.12,.12,.18],new THREE.MeshStandardMaterial({color:'#fff0b2',emissive:'#ffca58',emissiveIntensity:.4}),[.91,.04,.42]);
 }
 function buildCar(group, paint, dark, glass) {
   wheel(group,-.72,-.38,.48,.28,dark);
@@ -67,6 +82,19 @@ function buildCar(group, paint, dark, glass) {
   box(group,[.08,.47,.98],dark,[.47,.37,0]);
   box(group,[.16,.12,.12],glass,[.96,-.02,.36]);
   box(group,[.16,.12,.12],glass,[.96,-.02,-.36]);
+  // Side glazing, front grille, bumpers, mirrors and front/rear lamps.
+  box(group,[.48,.34,.035],glass,[-.08,.42,.47]);
+  box(group,[.48,.34,.035],glass,[-.08,.42,-.47]);
+  box(group,[.34,.16,.035],dark,[.48,.39,.47]);
+  box(group,[1.72,.1,1.12],dark,[0,-.27,0]);
+  const headlamp = new THREE.MeshStandardMaterial({color:'#fff0b2',emissive:'#ffcc66',emissiveIntensity:.5});
+  box(group,[.12,.1,.08],headlamp,[.98,.02,.36]);
+  box(group,[.12,.1,.08],headlamp,[.98,.02,-.36]);
+  const tail = new THREE.MeshStandardMaterial({color:'#d83b36',emissive:'#a51f1b',emissiveIntensity:.35});
+  box(group,[.1,.12,.08],tail,[-.98,.02,.36]);
+  box(group,[.1,.12,.08],tail,[-.98,.02,-.36]);
+  rod(group,[.55,.55,.42],[.68,.68,.62],.025,dark);
+  rod(group,[.55,.55,-.42],[.68,.68,-.62],.025,dark);
 }
 export function mountVehicle3D(canvas, type, color) {
   if (!canvas || canvas.dataset.rendered === 'yes') return () => {};
