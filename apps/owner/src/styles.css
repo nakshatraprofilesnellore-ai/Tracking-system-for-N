@@ -80,7 +80,7 @@
 .float-marker.live .float-model{animation:modelHover 2.8s ease-in-out infinite}
 .float-marker.stale .float-model{filter:grayscale(.55) drop-shadow(0 7px 4px #172b3a28)}
 .float-marker.offline .float-model{filter:grayscale(.9);opacity:.75}
-@keyframes markerBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes markerBob{0%,100%{transform:scale(var(--marker-scale,1)) translateY(0)}50%{transform:scale(var(--marker-scale,1)) translateY(-3px)}}
 @keyframes modelHover{0%,100%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(0)}50%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.float-marker,.float-marker.live .float-model{animation:none!important}}
 
@@ -95,5 +95,5 @@
 @media(prefers-reduced-motion:reduce){.float-marker{animation:none!important}}
 
 /* Keep floating fleet markers legible on narrow screens without clipping 3D models. */
-@media(max-width:600px){.float-marker{transform:scale(.84);transform-origin:top center}.float-marker.live .float-model{animation-name:modelHover}.vehicle-3d-canvas{max-width:100%;height:auto;object-fit:contain}.float-marker .float-label{max-width:126px;padding:4px 7px 5px}.float-marker .float-label b,.float-marker .float-label span{max-width:112px}}
-@media(min-width:601px) and (max-width:900px){.float-marker{transform:scale(.92);transform-origin:top center}}
+@media(max-width:600px){.float-marker{--marker-scale:.84;transform-origin:top center}.float-marker.live .float-model{animation-name:modelHover}.vehicle-3d-canvas{max-width:100%;height:auto;object-fit:contain}.float-marker .float-label{max-width:126px;padding:4px 7px 5px}.float-marker .float-label b,.float-marker .float-label span{max-width:112px}}
+@media(min-width:601px) and (max-width:900px){.float-marker{--marker-scale:.92;transform-origin:top center}}
