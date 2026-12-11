@@ -1,53 +1,47 @@
 # Nakshatra Profiles — Vehicle Tracking & Delivery Management
 
-This repository is the working source for the Nakshatra Profiles fleet-management system.
+This repository contains the working foundations for the Nakshatra Profiles TR System (Owner) and Drive (Driver) applications.
 
-## Application targets
+## Products
+- `apps/owner/`: Owner web console.
+- `apps/driver/`: Driver web app.
+- `apps/driver/android/`: Native Android Driver app.
+- `functions/`: Firebase Cloud Functions backend.
+- `firebase/firestore.rules` and `firestore.indexes.json`: Firestore access policy and indexes.
+- `theme-studio/`: Theme Studio foundation.
 
-| Product | Android | Windows |
-|---|---|---|
-| TR System — Owner | Owner APK | Owner desktop app |
-| Drive — Driver | Driver APK | Driver desktop app |
+The Owner is the single privileged administrator. Driver access, assignments, announcements, trip completion and driver-to-driver location sharing approvals are Owner-controlled.
 
-The four clients are intended to share one backend and synchronised business data. The Owner is the single privileged administrator. Driver access and permissions are controlled by the Owner.
+## Current verified build status
 
-## Current repository status
+The Drive Android debug APK successfully compiled in GitHub Actions on 11 December 2026. The workflow uses a temporary placeholder Firebase configuration and is a compile check only. It is not a production-connected or signed release APK.
 
-The repository now contains initial separate React/Vite shells for the TR System Owner web console and Drive Driver web app, plus the Theme Studio foundation. These are early UI foundations, not complete production apps. Android APKs, Windows installers and the production backend are not yet implemented.
+[View the successful Android build](https://github.com/nakshatraprofilesnellore-ai/Tracking-system-for-N/actions/runs/48753729030).
 
-### Application foundations
-- Separate `apps/owner` and `apps/driver` React/Vite projects.
-- Responsive Owner console navigation and operational overview shell.
-- Separate Driver app shell with status, vehicle, delivery, messages and location-sharing entry points.
-- Explicit pending states: the UI does not present placeholder data as real fleet/GPS activity.
+## Firebase production setup
 
-### Theme Studio foundation
-- Eight built-in theme presets, including professional, dark, gradient, glass and minimal styles.
-- Preview controls for light/dark appearance and accent colour.
-- Safe JSON/CSS/HTML theme token inspection; imported code is never executed.
-- Local draft saving in the browser.
-- Shared theme validation and release lifecycle helpers.
-- Driver-target release approval gate represented in the client helper.
-- Automated Node.js tests and a GitHub Actions workflow.
+Follow [docs/production-firebase-setup.md](docs/production-firebase-setup.md) before connecting a real project. Do not commit production service-account keys, Android `google-services.json`, web secrets or private credentials.
 
-### Not yet connected
-- Firebase persistence, server-side Owner authorization and audit log.
-- Scheduled publication, immutable version history and rollback service.
-- PNG/JPG automatic palette extraction.
-- Theme distribution to the Android and Windows applications.
-- Native Android background GPS service, Windows installers and production deployment.
+The backend is not deployed by repository CI. A Firebase project, billing/plan eligibility, Auth providers, Firestore, App Check, Owner custom claim and production web/Android app configuration must be set up and tested before live use.
 
-## Theme Studio
-See [Theme Studio](./theme-studio/README.md), [schema and publishing contract](./theme-studio/THEME_SCHEMA.md), and [shared engine](./theme-studio/theme-engine.js).
+## Android Drive
 
-Run the automated checks with:
+See [Android setup and runtime notes](apps/driver/android/README.md). JDK 17 is required. Debug builds use the App Check debug provider; release builds use Play Integrity. Debug tokens must be registered only in the Firebase Console and must never be shipped in a release build.
+
+## Cloud Functions checks
+
+From the repository root:
 
 ```sh
-cd theme-studio
+cd functions
+npm install
 npm test
+npm run lint
 ```
 
-For local preview, open `theme-studio/index.html` in a modern browser. ES modules may require a local static server rather than opening the file directly (for example, `npx serve .` from the repository root).
+## Security and operational limitations
 
-## Security note
-Client-side helpers are for preview and UI state only. Production approval, publishing, scheduling, Owner identity checks, role enforcement and audit logging must be enforced by trusted backend code and security rules. Never trust a client-provided Owner UID.
+- Client apps cannot grant themselves Owner or active Driver permissions.
+- Driver-to-driver location sharing is unavailable until the Owner approves a request.
+- Android location tracking depends on runtime permissions, OS policy, battery settings, network and device availability. No uninterrupted 24/7 tracking guarantee is made.
+- CI builds do not replace Firebase Emulator Suite tests, production deployment review or real-device validation.
