@@ -41,6 +41,7 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
     if (valid.length > 1) map.current.fitBounds(L.latLngBounds(valid.map(p => [Number(p.latitude), Number(p.longitude)])), { padding: [35, 35], maxZoom: 15 });
   }, [points]);
   return <div className="fleet-map-wrap" style={{ height }}>
-    {points.some(coords) ? <div ref={element} className="fleet-map" /> : <div className="fleet-map-empty"><span>📍</span><b>No map positions yet</b><small>{emptyText}</small></div>}
+    <div ref={element} className="fleet-map" />
+    {!points.some(coords) && <div className="fleet-map-empty"><span>📍</span><b>No map positions yet</b><small>{emptyText}</small></div>}
   </div>;
 }
