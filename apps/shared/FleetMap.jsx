@@ -51,7 +51,7 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
         '<div class="float-label"><b>' + name + '</b><span>' + sub + '</span></div></div>';
       const icon = L.divIcon({ className: 'fleet-div-icon', html: model, iconSize: [164, 82], iconAnchor: [82, 73] });
       const marker = L.marker([Number(p.latitude), Number(p.longitude)], { icon }).addTo(layer.current);
-      if (!person) { const canvas = marker.getElement()?.querySelector('.vehicle-3d-canvas'); if (canvas) modelCleanups.current.push(mountVehicle3D(canvas, p.vehicleType, p.vehicleColor)); }
+      if (!person) { const canvas = marker.getElement()?.querySelector('.vehicle-3d-canvas'); if (canvas) modelCleanups.current.push(mountVehicle3D(canvas, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle)); }
       marker.bindPopup('<div class="fleet-popup"><b>' + name + '</b><span>' + sub + '</span><small>Status: ' + escapeHtml(p.status || 'Unknown') + ' · Speed: ' + speed + '</small>' +
         (p.accuracy !== null && p.accuracy !== undefined && Number.isFinite(Number(p.accuracy)) ? '<small>GPS accuracy: ' + Math.round(Number(p.accuracy)) + ' m</small>' : '') +
         (p.registration ? '<small>Registration: ' + escapeHtml(p.registration) + '</small>' : '') + '</div>');
