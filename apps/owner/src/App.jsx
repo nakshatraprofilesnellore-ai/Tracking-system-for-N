@@ -87,7 +87,7 @@ function FleetMonitor({mode}){
 }
 
 export default function App(){
- const [active,setActive]=useState('Overview'),[mobileOpen,setMobileOpen]=useState(false),[range,setRange]=useState('Today');
+ const [active,setActive]=useState(()=>new URLSearchParams(window.location.search).get('view')==='notifications'?'Notifications':'Overview'),[mobileOpen,setMobileOpen]=useState(false),[range,setRange]=useState('Today');
  const [user,setUser]=useState(null),[ready,setReady]=useState(false),[owner,setOwner]=useState(false);
  const [drivers,setDrivers]=useState([]),[loading,setLoading]=useState(false),[driverError,setDriverError]=useState(''),[actionError,setActionError]=useState(''),[busyUid,setBusyUid]=useState(''),[refresh,setRefresh]=useState(0);
  const activeNav=useMemo(()=>nav.find(([n])=>n===active),[active]),Icon=activeNav?.[1]||LayoutDashboard;
