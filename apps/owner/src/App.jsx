@@ -17,6 +17,7 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [range, setRange] = useState('Today');
   const activeNav = useMemo(() => nav.find(([name]) => name === active), [active]);
+  const ActiveIcon = activeNav?.[1] || LayoutDashboard;
   const Sidebar = () => <aside className={mobileOpen ? 'sidebar open' : 'sidebar'}>
     <div className="brand"><div className="brand-mark">TR</div><div><b>TR System</b><small>OWNER CONSOLE</small></div><button className="icon-btn close-menu" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={19}/></button></div>
     <div className="workspace-label">WORKSPACE</div>
@@ -32,7 +33,7 @@ export default function App() {
         <div className="content-grid"><section className="panel map-panel"><div className="panel-heading"><div><h2>Fleet live map</h2><p>Vehicle locations and route activity</p></div><span className="soft-tag">Awaiting GPS</span></div><div className="map-placeholder"><div className="map-grid"/><div className="map-center"><MapPin size={23}/><b>Map connection pending</b><span>Live locations will display here when driver devices report GPS.</span></div><div className="map-legend"><i/> Live <i className="amber"/> Stale <i className="gray"/> Offline</div></div></section>
           <section className="panel activity-panel"><div className="panel-heading"><div><h2>Operations activity</h2><p>Recent system events</p></div><button className="text-btn" onClick={() => setActive('Trips & Reports')}>View reports</button></div><div className="empty-state"><div className="empty-icon"><ClipboardList size={22}/></div><b>No activity recorded yet</b><span>Trips, deliveries, approvals and alerts will appear here.</span></div></section></div>
         <section className="panel"><div className="panel-heading"><div><h2>Fleet summary</h2><p>Quick operational status</p></div><select value={range} onChange={e=>setRange(e.target.value)}><option>Today</option><option>7 days</option><option>30 days</option></select></div><div className="table-empty">No {range.toLowerCase()} records available. Connect the backend to load verified fleet data.</div></section>
-      </> : <section className="panel module-placeholder"><div className="empty-icon"><activeNav[1] size={24}/></div><h2>{active}</h2><p>This module is scaffolded in the Owner console. Its live records and actions will be connected to the shared backend in the next implementation stage.</p><button className="secondary-btn" onClick={() => setActive('Overview')}>Back to overview</button></section>}
+      </> : <section className="panel module-placeholder"><div className="empty-icon"><ActiveIcon size={24}/></div><h2>{active}</h2><p>This module is scaffolded in the Owner console. Its live records and actions will be connected to the shared backend in the next implementation stage.</p><button className="secondary-btn" onClick={() => setActive('Overview')}>Back to overview</button></section>}
       <footer>TR System <span>•</span> Owner application <span>•</span> Live data is not connected yet</footer></section>
     </main></div>;
 }
