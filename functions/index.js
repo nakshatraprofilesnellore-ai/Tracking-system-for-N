@@ -100,6 +100,44 @@ exports.setDriverAccess = onCall(async (request) => {
   return { ok: true, status: active ? 'active' : 'disabled' };
 });
 
+
+exports.submitLocationShareRequest = onCall(async (request) => {
+  const requesterUid = requireDriver(request);
+  await assertActiveDriver(requesterUid);
+  const { recipientUid, shareType, durationMinutes } = request.data || {};
+  if (typeof recipientUid !== 'string' || !recipientUid.trim() || recipientUid === requesterUid) {
+    throw new HttpsError('invalid-argument', 'Choose another active Driver.');
+  }
+  if (!['current', 'live'].includes(shareType)) {
+    throw new HttpsError('invalid-argument', 'Choose current or live location sharing.');
+  }
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440) {
+    throw new HttpsError('invalid-argument', 'Duration must be between 1 and 1440 minutes.');
+  }
+  const recipient = await assertActiveDriver(recipientUid);
+  const duplicate = await db.collection('locationShareRequests')
+    .where('requesterUid', '==', requesterUid)
+    .where('recipientUid', '==', recipientUid)
+    .where('status', '==', 'pending').limit(1).get();
+  if (!duplicate.empty) throw new HttpsError('already-exists', 'A pending request already exists for this Driver.');
+  const requester = await db.doc(`drivers/${requesterUid}`).get();
+  const ref = db.collection('locationShareRequests').doc();
+  await ref.create({
+    requesterUid, requesterName: requester.data().displayName || requester.data().email || 'Driver',
+    recipientUid, recipientName: recipient.displayName || recipient.email || 'Driver',
+    shareType, durationMinutes, status: 'pending',
+    createdAt: FieldValue.serverTimestamp()
+  });
+  const owners = await db.collection('ownerSettings').limit(1).get();
+  const ownerUid = owners.empty ? null : owners.docs[0].data().ownerUid;
+  if (ownerUid) await notifyUsers([ownerUid], {
+    title: 'Driver location-sharing approval needed',
+    body: `${requester.data().displayName || 'A Driver'} requests ${shareType} location sharing with ${recipient.displayName || 'another Driver'}.`
+  }, { type: 'location_share_requested', requestId: ref.id });
+  await audit(requesterUid, 'location_share_requested', ref.id, { recipientUid, shareType, durationMinutes });
+  return { ok: true, requestId: ref.id, status: 'pending' };
+});
+
 exports.approveLocationShare = onCall(async (request) => {
   const ownerUid = requireOwner(request);
   const { requestId } = request.data || {};
