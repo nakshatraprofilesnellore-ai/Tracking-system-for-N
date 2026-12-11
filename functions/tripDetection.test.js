@@ -52,3 +52,37 @@ test('current-location shares require a fresh, valid GPS snapshot', () => {
   assert.equal(validGpsSnapshot({ ...fresh, accuracy: -1 }, now), false);
   assert.equal(validGpsSnapshot({ ...fresh, locationTimestamp: undefined }, now), false);
 });
+
+
+test('movement evidence resets for invalid timestamps and negative accuracy', () => {
+  const started = evaluateMovement({}, 12, 8, 100_000);
+  const invalidTime = evaluateMovement(started, 12, 8, Number.NaN);
+  assert.equal(invalidTime.movingSamples, 0);
+  assert.equal(invalidTime.movingSinceMs, null);
+  const invalidAccuracy = evaluateMovement(started, 12, -1, 130_000);
+  assert.equal(invalidAccuracy.movingSamples, 0);
+  assert.equal(invalidAccuracy.lastMovingSampleAtMs, null);
+});
+
+test('backwards GPS timestamps restart evidence instead of extending a trip', () => {
+  const first = evaluateMovement({}, 12, 8, 160_000);
+  const second = evaluateMovement(first, 12, 8, 190_000);
+  const backwards = evaluateMovement(second, 12, 8, 180_000);
+  assert.equal(backwards.movingSamples, 1);
+  assert.equal(backwards.movingSinceMs, 180_000);
+  assert.equal(backwards.shouldStartTrip, false);
+});
+
+test('samples exactly at the minimum interval and maximum gap are handled consistently', () => {
+  const first = evaluateMovement({}, 12, 8, 100_000);
+  const tooSoon = evaluateMovement(first, 12, 8, 119_999);
+  assert.equal(tooSoon.movingSamples, 1);
+  const atInterval = evaluateMovement(first, 12, 8, 120_000);
+  assert.equal(atInterval.movingSamples, 2);
+  const atMaximumGap = evaluateMovement(atInterval, 12, 8, 210_000);
+  assert.equal(atMaximumGap.movingSamples, 3);
+  assert.equal(atMaximumGap.shouldStartTrip, false);
+  const beyondMaximumGap = evaluateMovement(atMaximumGap, 12, 8, 300_001);
+  assert.equal(beyondMaximumGap.movingSamples, 1);
+  assert.equal(beyondMaximumGap.shouldStartTrip, false);
+});
