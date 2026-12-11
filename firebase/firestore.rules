@@ -16,6 +16,8 @@ service cloud.firestore {
     function validShareGrant(driverUid, recipientUid) {
       let grantId = driverUid + '_' + recipientUid;
       return exists(/databases/$(database)/documents/locationShareGrants/$(grantId))
+        && exists(/databases/$(database)/documents/drivers/$(driverUid))
+        && get(/databases/$(database)/documents/drivers/$(driverUid)).data.status == 'active'
         && get(/databases/$(database)/documents/locationShareGrants/$(grantId)).data.status == 'approved'
         && get(/databases/$(database)/documents/locationShareGrants/$(grantId)).data.shareType == 'live'
         && get(/databases/$(database)/documents/locationShareGrants/$(grantId)).data.expiresAt > request.time;
