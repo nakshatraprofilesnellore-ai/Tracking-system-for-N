@@ -53,3 +53,11 @@
 @keyframes markerBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes modelHover{0%,100%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(0)}50%{transform:perspective(140px) rotateX(9deg) rotateZ(-3deg) translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.float-marker,.float-marker.live .float-model{animation:none!important}}
+
+/* Real Three.js WebGL vehicle miniatures with SVG fallback */
+.float-model{width:88px;height:62px;left:38px;top:-7px;overflow:visible}
+.vehicle-3d-canvas{position:absolute;inset:0;width:88px;height:62px;display:block;z-index:2;background:transparent}
+.vehicle-svg-fallback{position:absolute;inset:7px 3px 0;display:grid;place-items:center;z-index:1}
+.vehicle-svg-fallback .model-svg{width:82px;height:58px;display:block}
+.float-model.webgl-ready .vehicle-svg-fallback{display:none}
+@media(prefers-reduced-motion:reduce){.float-marker{animation:none!important}}
