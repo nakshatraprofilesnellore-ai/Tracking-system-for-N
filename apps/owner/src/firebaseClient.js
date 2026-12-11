@@ -46,8 +46,19 @@ export async function disableOwnerWebPush() {
   if (!app || !functions) throw new Error('Firebase is not configured.');
   const { isSupported, getMessaging, getToken, deleteToken } = await import('firebase/messaging');
   if (!(await isSupported())) return false;
+  const params = new URLSearchParams({
+    apiKey: config.apiKey,
+    authDomain: config.authDomain,
+    projectId: config.projectId,
+    appId: config.appId,
+    messagingSenderId: config.messagingSenderId || '',
+  });
+  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js?' + params.toString());
   const messaging = getMessaging(app);
-  const token = await getToken(messaging, { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY });
+  const token = await getToken(messaging, {
+    vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
+    serviceWorkerRegistration: registration
+  });
   if (!token) return false;
   await httpsCallable(functions, 'unregisterDeviceToken')({ token });
   await deleteToken(messaging);
