@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+
+const validColor = value => /^#[0-9a-fA-F]{6}$/.test(value || '') ? value : '#f47b43';
+const makeMaterial = (color, roughness = 0.48, metalness = 0.12) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const box = (group, size, material, position, bevel = 0) => {
+  const geometry = new THREE.BoxGeometry(...size);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
+};
+const wheel = (group, x, y, z, radius, material, rotation = Math.PI / 2) => {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.12, 20), material);
+  mesh.rotation.z = rotation;
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  group.add(mesh);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * .36, radius * .36, .126, 16), makeMaterial('#c7d1d8', .25, .75));
+  hub.rotation.z = rotation;
+  hub.position.copy(mesh.position);
+  group.add(hub);
+};
+const rod = (group, a, b, radius, material) => {
+  const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+  const direction = new THREE.Vector3().subVectors(end, start);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, direction.length(), 10), material);
+  mesh.position.copy(start).add(end).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  group.add(mesh);
+};
+function buildBike(group, paint, dark, glass) {
+  wheel(group, -.9, -.34, 0, .34, dark);
+  wheel(group, .9, -.34, 0, .34, dark);
+  rod(group, [-.9,-.34,0],[-.25,.05,0],.055,dark);
+  rod(group, [-.25,.05,0],[.9,-.34,0],.055,dark);
+  rod(group, [.45,.03,0],[.9,-.34,0],.045,dark);
+  box(group,[.72,.3,.42],paint,[-.05,.26,0]);
+  box(group,[.46,.12,.46],dark,[-.12,.47,0]);
+  rod(group,[.72,.3,0],[.94,.66,0],.045,dark);
+  rod(group,[.94,.66,0],[1.18,.66,0],.045,dark);
+  box(group,[.16,.1,.22],glass,[1.08,.48,0]);
+  box(group,[.5,.12,.38],dark,[-.62,.18,0]);
+}
+function buildAuto(group, paint, dark, glass) {
+  wheel(group,-.72,-.38,.32,.3,dark);
+  wheel(group,.82,-.38,.32,.3,dark);
+  wheel(group,.05,-.38,-.48,.3,dark);
+  box(group,[1.72,.38,.9],paint,[.02,-.02,0]);
+  box(group,[1.18,.58,.78],paint,[-.12,.43,0]);
+  box(group,[.96,.43,.035],glass,[-.12,.46,.407]);
+  box(group,[.96,.43,.035],glass,[-.12,.46,-.407]);
+  box(group,[.08,.66,.82],dark,[.48,.4,0]);
+  box(group,[.18,.12,.9],dark,[.05,-.23,0]);
+  box(group,[.16,.13,.14],glass,[.91,.03,.42]);
+}
+function buildCar(group, paint, dark, glass) {
+  wheel(group,-.72,-.38,.48,.28,dark);
+  wheel(group,.72,-.38,.48,.28,dark);
+  wheel(group,-.72,-.38,-.48,.28,dark);
+  wheel(group,.72,-.38,-.48,.28,dark);
+  box(group,[1.9,.38,1.08],paint,[0,-.04,0]);
+  box(group,[1.12,.55,.9],paint,[-.08,.39,0]);
+  box(group,[.78,.39,.035],glass,[-.08,.43,.466]);
+  box(group,[.78,.39,.035],glass,[-.08,.43,-.466]);
+  box(group,[.08,.47,.98],dark,[.47,.37,0]);
+  box(group,[.16,.12,.12],glass,[.96,-.02,.36]);
+  box(group,[.16,.12,.12],glass,[.96,-.02,-.36]);
+}
+export function mountVehicle3D(canvas, type, color) {
+  if (!canvas || canvas.dataset.rendered === 'yes') return () => {};
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(88, 62, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, 88 / 62, .1, 30);
+    camera.position.set(3.1, 2.5, 4.5);
+    camera.lookAt(0, .05, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x64717b, 2.0));
+    const key = new THREE.DirectionalLight(0xffffff, 2.1);
+    key.position.set(3, 5, 4);
+    key.castShadow = true;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xb8d8ff, .8);
+    fill.position.set(-4, 2, -3);
+    scene.add(fill);
+    const group = new THREE.Group();
+    scene.add(group);
+    const paint = makeMaterial(validColor(color), .3, .22);
+    const dark = makeMaterial('#202b34', .72, .08);
+    const glass = new THREE.MeshStandardMaterial({ color: '#a8d8e8', roughness: .18, metalness: .18, transparent: true, opacity: .82 });
+    const kind = String(type || '4 Wheeler').toLowerCase();
+    if (/2\s*-?wheeler|two|bike|scooter|motorcycle/.test(kind)) buildBike(group, paint, dark, glass);
+    else if (/3\s*-?wheeler|three|auto|rickshaw/.test(kind)) buildAuto(group, paint, dark, glass);
+    else buildCar(group, paint, dark, glass);
+    group.rotation.y = -.35;
+    group.rotation.x = .05;
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(1.5, 32), new THREE.MeshBasicMaterial({ color: 0x243746, transparent: true, opacity: .12 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -.72;
+    scene.add(ground);
+    renderer.render(scene, camera);
+    canvas.dataset.rendered = 'yes';
+    return () => { renderer.dispose(); scene.traverse(obj => { obj.geometry?.dispose?.(); if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose()); else obj.material?.dispose?.(); }); delete canvas.dataset.rendered; };
+  } catch {
+    renderer?.dispose?.();
+    canvas.dataset.renderFailed = 'yes';
+    return () => {};
+  }
+}
