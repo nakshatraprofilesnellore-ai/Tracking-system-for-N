@@ -34,7 +34,9 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
   const element = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
-  const modelCleanups = useRef([]);
+  const markers = useRef(new Map());
+  const modelCleanups = useRef(new Map());
+  const hasAutoFit = useRef(false);
   useEffect(() => {
     if (!element.current || map.current) return;
     map.current = L.map(element.current, { zoomControl: true, scrollWheelZoom: true }).setView([20.5937, 78.9629], 5);
@@ -54,7 +56,9 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       observer?.disconnect();
       window.removeEventListener('resize', resize);
       modelCleanups.current.forEach(clean => clean());
-      modelCleanups.current = [];
+      modelCleanups.current.clear();
+      markers.current.clear();
+      hasAutoFit.current = false;
       map.current?.remove();
       map.current = null;
       layer.current = null;
@@ -62,10 +66,11 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
   }, []);
   useEffect(() => {
     if (!map.current || !layer.current) return;
-    modelCleanups.current.forEach(clean => clean()); modelCleanups.current = [];
-    layer.current.clearLayers();
     const valid = points.filter(coords);
+    const seen = new Set();
     valid.forEach(p => {
+      const key = String(p.id ?? (String(p.latitude) + ',' + String(p.longitude)));
+      seen.add(key);
       const person = p.kind === 'person';
       const status = String(p.status || 'Unknown').toLowerCase();
       const name = escapeHtml(p.name || (person ? 'Driver' : 'Vehicle'));
@@ -76,14 +81,52 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
         '<div class="float-shadow"></div><div class="float-model">' + visual + '</div>' +
         '<div class="float-label"><b>' + name + '</b><span>' + sub + '</span><em class="float-status-label">' + escapeHtml(p.status || 'Unknown') + '</em></div></div>';
       const icon = L.divIcon({ className: 'fleet-div-icon', html: model, iconSize: [164, 82], iconAnchor: [82, 73] });
-      const marker = L.marker([Number(p.latitude), Number(p.longitude)], { icon }).addTo(layer.current);
-      if (!person) { const canvas = marker.getElement()?.querySelector('.vehicle-3d-canvas'); if (canvas) modelCleanups.current.push(mountVehicle3D(canvas, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle)); }
-      marker.bindPopup('<div class="fleet-popup"><b>' + name + '</b><span>' + sub + '</span><small>Status: ' + escapeHtml(p.status || 'Unknown') + ' · Speed: ' + speed + '</small>' +
+      const popup = '<div class="fleet-popup"><b>' + name + '</b><span>' + sub + '</span><small>Status: ' + escapeHtml(p.status || 'Unknown') + ' · Speed: ' + speed + '</small>' +
         (finiteMetric(p.accuracy) ? '<small>GPS accuracy: ' + Math.round(Number(p.accuracy)) + ' m</small>' : '') +
-        (p.registration ? '<small>Registration: ' + escapeHtml(p.registration) + '</small>' : '') + '</div>');
+        (p.registration ? '<small>Registration: ' + escapeHtml(p.registration) + '</small>' : '') + '</div>';
+      const signature = [model, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle].join('|');
+      let entry = markers.current.get(key);
+      if (!entry) {
+        const marker = L.marker([Number(p.latitude), Number(p.longitude)], { icon }).addTo(layer.current);
+        marker.bindPopup(popup);
+        entry = { marker, signature };
+        markers.current.set(key, entry);
+        if (!person) {
+          const canvas = marker.getElement()?.querySelector('.vehicle-3d-canvas');
+          if (canvas) modelCleanups.current.set(key, mountVehicle3D(canvas, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle));
+        }
+      } else {
+        entry.marker.setLatLng([Number(p.latitude), Number(p.longitude)]);
+        entry.marker.setPopupContent(popup);
+        if (entry.signature !== signature) {
+          const clean = modelCleanups.current.get(key);
+          if (clean) clean();
+          modelCleanups.current.delete(key);
+          entry.marker.setIcon(icon);
+          entry.signature = signature;
+          if (!person) {
+            const canvas = entry.marker.getElement()?.querySelector('.vehicle-3d-canvas');
+            if (canvas) modelCleanups.current.set(key, mountVehicle3D(canvas, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle));
+          }
+        }
+      }
     });
-    if (valid.length === 1) map.current.setView([Number(valid[0].latitude), Number(valid[0].longitude)], 15);
-    if (valid.length > 1) map.current.fitBounds(L.latLngBounds(valid.map(p => [Number(p.latitude), Number(p.longitude)])), { padding: [42, 42], maxZoom: 15 });
+    for (const [key, entry] of markers.current) {
+      if (!seen.has(key)) {
+        const clean = modelCleanups.current.get(key);
+        if (clean) clean();
+        modelCleanups.current.delete(key);
+        layer.current.removeLayer(entry.marker);
+        markers.current.delete(key);
+      }
+    }
+    if (!hasAutoFit.current && valid.length === 1) {
+      map.current.setView([Number(valid[0].latitude), Number(valid[0].longitude)], 15);
+      hasAutoFit.current = true;
+    } else if (!hasAutoFit.current && valid.length > 1) {
+      map.current.fitBounds(L.latLngBounds(valid.map(p => [Number(p.latitude), Number(p.longitude)])), { padding: [42, 42], maxZoom: 15 });
+      hasAutoFit.current = true;
+    }
   }, [points]);
   return <div className="fleet-map-wrap" style={{ height }}>
     <div ref={element} className="fleet-map" />
