@@ -28,7 +28,7 @@ async function clearCollection(name) {
 async function reset() {
   for (const name of [
     'drivers', 'ownerSettings', 'locationShareRequests',
-    'locationShareGrants', 'gpsLocations', 'userNotifications', 'auditLogs'
+    'locationShareGrants', 'gpsLocations', 'driverTrackingState', 'trips', 'vehicles', 'userNotifications', 'auditLogs', 'deviceTokens'
   ]) await clearCollection(name);
 }
 
@@ -218,4 +218,104 @@ test('a request or grant cannot be decided twice', async () => {
     call(functions.revokeLocationShare, { driverUid: 'driver-a', recipientUid: 'driver-b' }, ownerAuth),
     'not-found'
   );
+});
+
+
+test('active Driver GPS submission stores a validated location and tracking state', async () => {
+  await seedDrivers();
+  const timestamp = Date.now() - 5_000;
+  const result = await call(functions.submitDriverGps, {
+    latitude: 14.4426, longitude: 79.9865, accuracy: 12,
+    speedKmh: 0, heading: 90, locationTimestampMs: timestamp
+  }, driverAuth('driver-a'));
+
+  assert.equal(result.ok, true);
+  assert.equal(result.tripStarted, false);
+  const gps = (await db.doc('gpsLocations/driver-a').get()).data();
+  assert.equal(gps.latitude, 14.4426);
+  assert.equal(gps.longitude, 79.9865);
+  assert.equal(gps.accuracy, 12);
+  assert.equal(gps.state, 'live');
+  assert.equal(gps.source, 'driver_app');
+  const state = (await db.doc('driverTrackingState/driver-a').get()).data();
+  assert.equal(state.driverUid, 'driver-a');
+  assert.equal(state.activeTripId, null);
+});
+
+test('disabled Driver cannot submit GPS and invalid coordinates are rejected', async () => {
+  await seedDrivers();
+  await db.doc('drivers/driver-a').update({ status: 'disabled' });
+  await expectCallableCode(call(functions.submitDriverGps, {
+    latitude: 14.4, longitude: 79.9, accuracy: 10,
+    speedKmh: 0, locationTimestampMs: Date.now()
+  }, driverAuth('driver-a')), 'failed-precondition');
+  await db.doc('drivers/driver-a').update({ status: 'active' });
+  await expectCallableCode(call(functions.submitDriverGps, {
+    latitude: 91, longitude: 79.9, accuracy: 10,
+    speedKmh: 0, locationTimestampMs: Date.now()
+  }, driverAuth('driver-a')), 'invalid-argument');
+  assert.equal((await db.doc('gpsLocations/driver-a').get()).exists, false);
+});
+
+test('three sustained accurate moving GPS samples automatically create one active trip', async () => {
+  await seedDrivers();
+  const now = Date.now();
+  const samples = [
+    { latitude: 14.4426, longitude: 79.9865, accuracy: 12, speedKmh: 15, heading: 90, locationTimestampMs: now - 60_000 },
+    { latitude: 14.4430, longitude: 79.9870, accuracy: 10, speedKmh: 18, heading: 90, locationTimestampMs: now - 30_000 },
+    { latitude: 14.4435, longitude: 79.9875, accuracy: 9, speedKmh: 20, heading: 91, locationTimestampMs: now }
+  ];
+  let result;
+  for (const sample of samples) {
+    result = await call(functions.submitDriverGps, sample, driverAuth('driver-a'));
+  }
+  assert.equal(result.tripStarted, true);
+
+  const trips = await db.collection('trips').where('driverUid', '==', 'driver-a').get();
+  assert.equal(trips.size, 1);
+  const trip = trips.docs[0].data();
+  assert.equal(trip.status, 'active');
+  assert.equal(trip.startSource, 'automatic_gps_movement');
+  assert.equal(trip.startLatitude, 14.4435);
+  assert.equal(trip.startLongitude, 79.9875);
+  assert.ok(trip.vehicleId === null || typeof trip.vehicleId === 'string');
+  const tracking = (await db.doc('driverTrackingState/driver-a').get()).data();
+  assert.equal(tracking.activeTripId, trips.docs[0].id);
+  assert.equal(tracking.movingSamples, 3);
+});
+
+test('Owner completes an active trip, clears matching tracking state and notifies its Driver', async () => {
+  await seedDrivers();
+  const tripRef = db.doc('trips/trip-complete-1');
+  await tripRef.set({ driverUid: 'driver-a', status: 'active' });
+  await db.doc('driverTrackingState/driver-a').set({
+    driverUid: 'driver-a', activeTripId: 'trip-complete-1',
+    movingSamples: 3, movingSinceMs: Date.now() - 60_000,
+    lastMovingSampleAtMs: Date.now()
+  });
+
+  const result = await call(functions.completeTrip, {
+    tripId: 'trip-complete-1', completionNote: 'Delivery completed'
+  }, ownerAuth);
+  assert.equal(result.ok, true);
+  const trip = (await tripRef.get()).data();
+  assert.equal(trip.status, 'completed');
+  assert.equal(trip.completedBy, 'owner-1');
+  assert.equal(trip.completionNote, 'Delivery completed');
+  const tracking = (await db.doc('driverTrackingState/driver-a').get()).data();
+  assert.equal(tracking.activeTripId, null);
+  assert.equal(tracking.movingSamples, 0);
+  const notices = await db.collection('userNotifications').get();
+  assert.equal(notices.size, 1);
+  assert.equal(notices.docs[0].data().userUid, 'driver-a');
+  assert.equal(notices.docs[0].data().type, 'trip_completed');
+});
+
+test('a completed trip cannot be completed a second time', async () => {
+  await seedDrivers();
+  await db.doc('trips/trip-already-done').set({ driverUid: 'driver-a', status: 'completed' });
+  await expectCallableCode(call(functions.completeTrip, {
+    tripId: 'trip-already-done'
+  }, ownerAuth), 'failed-precondition');
+  assert.equal((await db.collection('userNotifications').get()).size, 0);
 });
