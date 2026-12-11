@@ -80,7 +80,7 @@ function FleetMonitor({mode}){
  const driverName=uid=>{const d=drivers.find(x=>x.uid===uid);return d?.displayName||d?.email||'Unknown Driver'};
  const vehicleName=g=>g.vehicleRegistration||vehicles.find(v=>v.assignedDriverUid===g.driverUid)?.registrationNumber||'Not assigned';
  const timestampMillis=value=>{const ms=value?.toDate?value.toDate().getTime():value instanceof Date?value.getTime():typeof value==='number'?(Math.abs(value)<1e12?value*1000:value):typeof value==='string'?Date.parse(value):NaN;return Number.isFinite(ms)?ms:null};
- const ageSeconds=value=>{const ms=timestampMillis(value);return ms===null?null:Math.max(0,Math.floor((Date.now()-ms)/1000))};
+ const ageSeconds=value=>{const ms=timestampMillis(value);return ms===null?null:Math.max(0,Math.floor((clock-ms)/1000))};
  const fixAge=g=>ageSeconds(g.locationTimestamp||g.receivedAt);
  const receivedAge=g=>ageSeconds(g.receivedAt);
  const stampLabel=value=>{const ms=timestampMillis(value);return ms===null?'Timestamp unavailable':new Date(ms).toLocaleString()};
