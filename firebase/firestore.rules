@@ -25,16 +25,13 @@ service cloud.firestore {
 
     match /drivers/{uid} {
       allow read: if isOwner() || isSelf(uid);
-      // Driver accounts and role/status are provisioned and managed by trusted Owner tooling.
       allow create, update, delete: if isOwner();
     }
-
     match /vehicles/{vehicleId} {
       allow read: if isOwner()
         || (isActiveDriver() && resource.data.assignedDriverUid == request.auth.uid);
       allow write: if isOwner();
     }
-
     match /deliveries/{deliveryId} {
       allow read: if isOwner()
         || (isActiveDriver() && resource.data.assignedDriverUid == request.auth.uid);
@@ -45,44 +42,27 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'driverNote', 'deliveredAt', 'proofUrl', 'updatedAt']));
     }
-
     match /trips/{tripId} {
       allow read: if isOwner()
         || (isActiveDriver() && resource.data.driverUid == request.auth.uid);
-      // Trip start/end and completion are written by trusted server processes or Owner.
       allow write: if isOwner();
     }
-
     match /gpsLocations/{driverUid} {
       allow read: if isOwner()
         || (isActiveDriver() && isSelf(driverUid))
         || (isActiveDriver() && validShareGrant(driverUid, request.auth.uid));
-      // GPS writes must be accepted by a trusted ingestion endpoint/Cloud Function.
       allow write: if isOwner();
     }
-
     match /locationShareRequests/{requestId} {
-      allow create: if isActiveDriver()
-        && request.resource.data.requesterUid == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.recipientUid is string
-        && request.resource.data.recipientUid != request.auth.uid
-        && request.resource.data.shareType in ['current', 'live']
-        && request.resource.data.durationMinutes is int
-        && request.resource.data.durationMinutes > 0
-        && request.resource.data.durationMinutes <= 1440;
       allow read: if isOwner()
         || (isActiveDriver()
           && (resource.data.requesterUid == request.auth.uid
             || resource.data.recipientUid == request.auth.uid));
-      // All request creation and decisions go through trusted callable Functions.
+      // Request creation and all decisions go through trusted callable Functions.
       // Admin SDK writes bypass these client rules; no client can forge or alter requests.
       allow create, update, delete: if false;
     }
-
     match /locationShareGrants/{grantId} {
-      // Owners retain audit visibility. Drivers can inspect a grant only while
-      // its approval window is active, including one-time current-location snapshots.
       allow read: if isOwner()
         || (isActiveDriver()
           && resource.data.status == 'approved'
@@ -91,10 +71,8 @@ service cloud.firestore {
           && (resource.data.driverUid == request.auth.uid
             || resource.data.recipientUid == request.auth.uid));
       // Grant creation, updates, and revocation are performed only by trusted Functions.
-      // This prevents even a client-side Owner session from bypassing approval validation.
       allow create, update, delete: if false;
     }
-
     match /announcements/{announcementId} {
       allow read: if isOwner()
         || (isActiveDriver()
@@ -102,7 +80,6 @@ service cloud.firestore {
             || request.auth.uid in resource.data.targetDriverUids));
       allow write: if isOwner();
     }
-
     match /messages/{messageId} {
       allow read: if isOwner()
         || (isActiveDriver()
@@ -112,10 +89,8 @@ service cloud.firestore {
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.recipientUid == request.auth.token.ownerUid
         && request.resource.data.status == 'sent';
-      // Drivers cannot edit or delete sent messages.
       allow update, delete: if isOwner();
     }
-
     match /expenses/{expenseId} {
       allow read: if isOwner()
         || (isActiveDriver() && resource.data.driverUid == request.auth.uid);
@@ -124,12 +99,10 @@ service cloud.firestore {
         && request.resource.data.status == 'pending';
       allow update, delete: if isOwner();
     }
-
     match /moduleVisibility/{docId} {
       allow read: if isOwner() || isActiveDriver();
       allow write: if isOwner();
     }
-
     match /themeReleases/{releaseId} {
       allow read: if isOwner()
         || (isActiveDriver()
@@ -137,7 +110,6 @@ service cloud.firestore {
           && resource.data.driverApproved == true);
       allow write: if isOwner();
     }
-
     match /userNotifications/{notificationId} {
       allow read: if signedIn() && resource.data.userUid == request.auth.uid;
       allow update: if signedIn()
@@ -146,13 +118,10 @@ service cloud.firestore {
         && request.resource.data.read is bool;
       allow create, delete: if false;
     }
-
     match /auditLogs/{logId} {
       allow read: if isOwner();
-      // Append-only audit entries are written by trusted backend code.
       allow create, update, delete: if false;
     }
-
     match /{document=**} {
       allow read, write: if false;
     }
