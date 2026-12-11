@@ -34,7 +34,7 @@ export function validateTheme(input) {
   for (const key of COLOR_KEYS) colors[key] ??= base.colors[key];
   const mode = source.mode === "dark" ? "dark" : "light";
   const font = SAFE_FONTS.has(source.font) ? source.font : "system";
-  const radius = clamp(source.radius, 0, 28);
+  const radius = clamp(source.radius ?? base.radius, 0, 28);
   const gradient = typeof source.gradient === "string" &&
     /^linear-gradient\((?:\d{1,3}deg|to (?:right|left|top|bottom)),\s*#[0-9a-f]{6},\s*#[0-9a-f]{6}\)$/i.test(source.gradient)
     ? source.gradient : null;
@@ -90,8 +90,11 @@ export function saveLocalDraft(theme, storage = globalThis.localStorage) {
 export function createRelease(theme, target, publishAt = null) {
   const safe = validateTheme(theme);
   if (!["owner", "driver", "both"].includes(target)) throw new Error("Invalid theme target.");
+  const targets = target === "owner" ? ["owner_android", "owner_windows"] :
+    target === "driver" ? ["driver_android", "driver_windows"] :
+    ["owner_android", "owner_windows", "driver_android", "driver_windows"];
   return {
-    releaseId: crypto.randomUUID(), theme: safe, target,
+    releaseId: crypto.randomUUID(), theme: safe, target, targets,
     status: target === "driver" || target === "both" ? "awaiting_owner_approval" : "owner_preview",
     requiresOwnerApproval: target === "driver" || target === "both",
     approvedByOwnerUid: null, approvedAt: null,
