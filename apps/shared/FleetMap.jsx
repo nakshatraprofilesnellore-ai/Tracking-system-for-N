@@ -4,7 +4,14 @@ import 'leaflet/dist/leaflet.css';
 import { mountVehicle3D } from './vehicle3d.js';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const coords = p => Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude));
+const coords = p => {
+  if (!p || p.latitude === null || p.latitude === undefined || p.latitude === '' ||
+      p.longitude === null || p.longitude === undefined || p.longitude === '') return false;
+  const latitude = Number(p.latitude);
+  const longitude = Number(p.longitude);
+  return Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+};
 const vehicleSvg = (type, color) => {
   const paint = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#f47b43';
   const kind = String(type || '4 Wheeler').toLowerCase();
