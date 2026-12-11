@@ -67,6 +67,7 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
   useEffect(() => {
     if (!map.current || !layer.current) return;
     const valid = points.filter(coords);
+    if (valid.length === 0) hasAutoFit.current = false;
     const seen = new Set();
     valid.forEach(p => {
       const key = String(p.id ?? (String(p.latitude) + ',' + String(p.longitude)));
