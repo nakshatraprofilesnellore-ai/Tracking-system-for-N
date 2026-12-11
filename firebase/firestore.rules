@@ -130,6 +130,15 @@ service cloud.firestore {
       allow write: if isOwner();
     }
 
+    match /userNotifications/{notificationId} {
+      allow read: if signedIn() && resource.data.userUid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.userUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow create, delete: if false;
+    }
+
     match /auditLogs/{logId} {
       allow read: if isOwner();
       // Append-only audit entries are written by trusted backend code.
