@@ -37,37 +37,41 @@ async function notifyUsers(uids, notification, data = {}) {
     read: false,
     createdAt: FieldValue.serverTimestamp()
   })));
-  const docs = await Promise.all(unique.map(uid => db.doc(`deviceTokens/${uid}`).get()));
-  const tokenOwners = docs.flatMap((snap, index) => snap.exists
-    ? (snap.data().tokens || []).filter(token => typeof token === 'string' && token.length >= 20)
-      .map(token => ({ uid: unique[index], token }))
-    : []);
-  for (let offset = 0; offset < tokenOwners.length; offset += 500) {
-    const batch = tokenOwners.slice(offset, offset + 500);
-    const tokens = batch.map(item => item.token);
-    const invalidByUid = new Map();
-    await sendPushBestEffort({
-      tokens,
-      send: batchTokens => getMessaging().sendEachForMulticast({
-        tokens: batchTokens,
-        notification,
-        data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]))
-      }),
-      removeInvalidTokens: async invalidTokens => {
-        invalidTokens.forEach(token => {
-          const item = batch.find(entry => entry.token === token);
-          if (!item) return;
-          if (!invalidByUid.has(item.uid)) invalidByUid.set(item.uid, []);
-          invalidByUid.get(item.uid).push(token);
-        });
-        await Promise.all([...invalidByUid].map(([uid, tokensToRemove]) =>
-          db.doc(`deviceTokens/${uid}`).update({
-            tokens: FieldValue.arrayRemove(...tokensToRemove),
-            updatedAt: FieldValue.serverTimestamp()
-          })
-        ));
-      }
-    });
+  try {
+    const docs = await Promise.all(unique.map(uid => db.doc(`deviceTokens/${uid}`).get()));
+    const tokenOwners = docs.flatMap((snap, index) => snap.exists
+      ? (snap.data().tokens || []).filter(token => typeof token === 'string' && token.length >= 20)
+        .map(token => ({ uid: unique[index], token }))
+      : []);
+    for (let offset = 0; offset < tokenOwners.length; offset += 500) {
+      const batch = tokenOwners.slice(offset, offset + 500);
+      const tokens = batch.map(item => item.token);
+      const invalidByUid = new Map();
+      await sendPushBestEffort({
+        tokens,
+        send: batchTokens => getMessaging().sendEachForMulticast({
+          tokens: batchTokens,
+          notification,
+          data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]))
+        }),
+        removeInvalidTokens: async invalidTokens => {
+          invalidTokens.forEach(token => {
+            const item = batch.find(entry => entry.token === token);
+            if (!item) return;
+            if (!invalidByUid.has(item.uid)) invalidByUid.set(item.uid, []);
+            invalidByUid.get(item.uid).push(token);
+          });
+          await Promise.all([...invalidByUid].map(([uid, tokensToRemove]) =>
+            db.doc(`deviceTokens/${uid}`).update({
+              tokens: FieldValue.arrayRemove(...tokensToRemove),
+              updatedAt: FieldValue.serverTimestamp()
+            })
+          ));
+        }
+      });
+    }
+  } catch (error) {
+    console.warn('Push notification preparation failed; in-app notifications remain saved.', error);
   }
 }
 async function audit(actorUid, action, target, details = {}) {
