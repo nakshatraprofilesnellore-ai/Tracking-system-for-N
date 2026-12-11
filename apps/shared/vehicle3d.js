@@ -13,12 +13,12 @@ const box = (group, size, material, position, bevel = 0) => {
 };
 const wheel = (group, x, y, z, radius, material, rotation = Math.PI / 2) => {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.12, 20), material);
-  mesh.rotation.z = rotation;
+  mesh.rotation.x = rotation;
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   group.add(mesh);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * .36, radius * .36, .126, 16), makeMaterial('#c7d1d8', .25, .75));
-  hub.rotation.z = rotation;
+  hub.rotation.x = rotation;
   hub.position.copy(mesh.position);
   group.add(hub);
 };
