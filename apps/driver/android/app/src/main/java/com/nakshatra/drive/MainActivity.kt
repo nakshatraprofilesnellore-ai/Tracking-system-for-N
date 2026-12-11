@@ -6,63 +6,78 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.functions.FirebaseFunctions
 
 class MainActivity : ComponentActivity() {
     private val requestCode = 410
     private lateinit var status: TextView
+    private lateinit var email: EditText
+    private lateinit var password: EditText
+    private lateinit var fullName: EditText
+    private val auth by lazy { FirebaseAuth.getInstance() }
+    private val functions by lazy { FirebaseFunctions.getInstance() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(40, 56, 40, 40)
-        }
-        val title = TextView(this).apply { text = "Drive · Driver"; textSize = 26f }
-        status = TextView(this).apply {
-            text = "GPS tracking is not connected. Sign in with your assigned Driver account first."
-            textSize = 15f
-            setPadding(0, 28, 0, 28)
-        }
-        val start = Button(this).apply {
-            text = "Enable location tracking"
-            setOnClickListener { requestTrackingPermissions() }
-        }
-        root.addView(title); root.addView(status); root.addView(start)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 48, 40, 40) }
+        root.addView(TextView(this).apply { text = "Drive · Driver"; textSize = 26f })
+        fullName = EditText(this).apply { hint = "Full name (for new Driver registration)" }
+        email = EditText(this).apply { hint = "Email address"; inputType = 33 }
+        password = EditText(this).apply { hint = "Password"; inputType = 129 }
+        status = TextView(this).apply { text = "Sign in or request Driver access."; textSize = 14f; setPadding(0, 20, 0, 20) }
+        root.addView(fullName); root.addView(email); root.addView(password)
+        root.addView(Button(this).apply { text = "Sign in"; setOnClickListener { signIn() } })
+        root.addView(Button(this).apply { text = "Create Driver account"; setOnClickListener { register() } })
+        root.addView(Button(this).apply { text = "Enable location tracking"; setOnClickListener { requestTrackingPermissions() } })
+        root.addView(status)
         setContentView(root)
         updateStatus()
     }
 
-    private fun updateStatus() {
-        status.text = if (FirebaseAuth.getInstance().currentUser == null) {
-            "Not signed in. Driver authentication must be connected before GPS can be submitted."
-        } else {
-            "Signed in. Grant location permissions to start the visible background tracking service."
+    private fun signIn() {
+        val mail = email.text.toString().trim()
+        val pass = password.text.toString()
+        if (mail.isBlank() || pass.isBlank()) { status.text = "Enter your email and password."; return }
+        auth.signInWithEmailAndPassword(mail, pass).addOnSuccessListener {
+            updateStatus()
+        }.addOnFailureListener { status.text = "Sign-in failed: ${it.localizedMessage}" }
+    }
+
+    private fun register() {
+        val name = fullName.text.toString().trim()
+        val mail = email.text.toString().trim()
+        val pass = password.text.toString()
+        if (name.isBlank() || mail.isBlank() || pass.length < 8) {
+            status.text = "Enter your name, email and a password of at least 8 characters."
+            return
         }
+        auth.createUserWithEmailAndPassword(mail, pass).addOnSuccessListener {
+            val profile = hashMapOf("displayName" to name, "phone" to "")
+            functions.getHttpsCallable("registerDriverProfile").call(profile)
+                .addOnSuccessListener { status.text = "Access request sent. Wait for Owner approval before tracking can start." }
+                .addOnFailureListener { status.text = "Account created, but access request failed: ${it.localizedMessage}" }
+        }.addOnFailureListener { status.text = "Registration failed: ${it.localizedMessage}" }
+    }
+
+    private fun updateStatus() {
+        status.text = if (auth.currentUser == null) "Not signed in. Create a Driver account or sign in." else
+            "Signed in as ${auth.currentUser?.email}. New accounts must be approved by the Owner."
     }
 
     private fun requestTrackingPermissions() {
-        if (FirebaseAuth.getInstance().currentUser == null) {
-            status.text = "Please sign in with your Driver account before enabling tracking."
-            return
-        }
-        val permissions = mutableListOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        )
+        if (auth.currentUser == null) { status.text = "Sign in with your Driver account first."; return }
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (Build.VERSION.SDK_INT >= 29) permissions.add(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        val missing = permissions.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, missing.toTypedArray(), requestCode)
-        } else startTracking()
+        val missing = permissions.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), requestCode)
+        else startTracking()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -70,14 +85,12 @@ class MainActivity : ComponentActivity() {
         if (requestCode == this.requestCode) {
             val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (fine || coarse) startTracking()
-            else status.text = "Location permission was not granted. GPS is not running."
+            if (fine || coarse) startTracking() else status.text = "Location permission not granted. Tracking is off."
         }
     }
 
     private fun startTracking() {
-        val intent = Intent(this, LocationTrackingService::class.java)
-        ContextCompat.startForegroundService(this, intent)
-        status.text = "Location service requested. Check the persistent notification for tracking status."
+        ContextCompat.startForegroundService(this, Intent(this, LocationTrackingService::class.java))
+        status.text = "Tracking service requested. Check the persistent notification."
     }
 }
