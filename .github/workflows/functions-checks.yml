@@ -1,0 +1,33 @@
+name: Firebase Functions checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - ".github/workflows/functions-checks.yml"
+  pull_request:
+    paths:
+      - "functions/**"
+      - ".github/workflows/functions-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --prefix functions --no-audit --no-fund
+      - name: Run unit tests
+        run: npm --prefix functions test
+      - name: Check backend syntax
+        run: npm --prefix functions run lint
