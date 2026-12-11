@@ -55,6 +55,13 @@ async function audit(actorUid, action, target, details = {}) {
 }
 
 
+
+exports.registerOwnerSettings = onCall(async (request) => {
+  const ownerUid = requireOwner(request);
+  await db.doc('ownerSettings/main').set({ ownerUid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return { ok: true };
+});
+
 exports.registerDriverProfile = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before requesting Driver access.');
   const uid = request.auth.uid;
@@ -72,8 +79,8 @@ exports.registerDriverProfile = onCall(async (request) => {
     updatedAt: FieldValue.serverTimestamp()
   });
   await audit(uid, 'driver_access_requested', uid, { email });
-  const owners = await db.collection('ownerSettings').limit(1).get();
-  const ownerUid = owners.empty ? null : owners.docs[0].data().ownerUid;
+  const ownerSettings = await db.doc('ownerSettings/main').get();
+  const ownerUid = ownerSettings.exists ? ownerSettings.data().ownerUid : null;
   if (ownerUid) await notifyUsers([ownerUid], { title: 'New Driver access request', body: `${displayName} requested access to Drive.` }, { type: 'driver_access_requested', driverUid: uid });
   return { ok: true, status: 'pending' };
 });
@@ -148,8 +155,8 @@ exports.submitLocationShareRequest = onCall(async (request) => {
     shareType, durationMinutes, status: 'pending',
     createdAt: FieldValue.serverTimestamp()
   });
-  const owners = await db.collection('ownerSettings').limit(1).get();
-  const ownerUid = owners.empty ? null : owners.docs[0].data().ownerUid;
+  const ownerSettings = await db.doc('ownerSettings/main').get();
+  const ownerUid = ownerSettings.exists ? ownerSettings.data().ownerUid : null;
   if (ownerUid) await notifyUsers([ownerUid], {
     title: 'Driver location-sharing approval needed',
     body: `${requester.data().displayName || 'A Driver'} requests ${shareType} location sharing with ${recipient.displayName || 'another Driver'}.`
