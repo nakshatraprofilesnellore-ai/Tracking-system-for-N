@@ -3,15 +3,16 @@ const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { validLocationTimestamp, validGpsSnapshot, evaluateMovement } = require('./tripDetection');
+const {
+  requireOwnerUid, requireActiveDriverProfile, validateLocationShareRequest,
+  requirePendingShareRequest, requireValidShareRequestId, requireRevocableShareGrant
+} = require('./locationSharePolicy');
 
 initializeApp();
 const db = getFirestore();
 
 function requireOwner(request) {
-  if (!request.auth || request.auth.token.owner !== true) {
-    throw new HttpsError('permission-denied', 'Only the authorised Owner can perform this action.');
-  }
-  return request.auth.uid;
+  return requireOwnerUid(request.auth, HttpsError);
 }
 function requireDriver(request) {
   if (!request.auth || request.auth.token.role !== 'driver') {
@@ -21,10 +22,7 @@ function requireDriver(request) {
 }
 async function assertActiveDriver(uid) {
   const snap = await db.doc(`drivers/${uid}`).get();
-  if (!snap.exists || snap.data().status !== 'active') {
-    throw new HttpsError('failed-precondition', 'The driver account is not active.');
-  }
-  return snap.data();
+  return requireActiveDriverProfile(snap.exists ? snap.data() : null, HttpsError);
 }
 async function notifyUsers(uids, notification, data = {}) {
   const unique = [...new Set(uids.filter(Boolean))];
@@ -181,15 +179,7 @@ exports.submitLocationShareRequest = onCall(async (request) => {
   const requesterUid = requireDriver(request);
   await assertActiveDriver(requesterUid);
   const { recipientUid, shareType, durationMinutes } = request.data || {};
-  if (typeof recipientUid !== 'string' || !recipientUid.trim() || recipientUid === requesterUid) {
-    throw new HttpsError('invalid-argument', 'Choose another active Driver.');
-  }
-  if (!['current', 'live'].includes(shareType)) {
-    throw new HttpsError('invalid-argument', 'Choose current or live location sharing.');
-  }
-  if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440) {
-    throw new HttpsError('invalid-argument', 'Duration must be between 1 and 1440 minutes.');
-  }
+  validateLocationShareRequest({ requesterUid, recipientUid, shareType, durationMinutes }, HttpsError);
   const recipient = await assertActiveDriver(recipientUid);
   const duplicate = await db.collection('locationShareRequests')
     .where('requesterUid', '==', requesterUid)
@@ -217,18 +207,16 @@ exports.submitLocationShareRequest = onCall(async (request) => {
 exports.approveLocationShare = onCall(async (request) => {
   const ownerUid = requireOwner(request);
   const { requestId } = request.data || {};
-  if (typeof requestId !== 'string' || !requestId.trim()) {
-    throw new HttpsError('invalid-argument', 'A valid requestId is required.');
-  }
+  requireValidShareRequestId(requestId, HttpsError);
   const reqRef = db.doc(`locationShareRequests/${requestId}`);
   const reqSnap = await reqRef.get();
   if (!reqSnap.exists) throw new HttpsError('not-found', 'Share request not found.');
   const share = reqSnap.data();
-  if (share.status !== 'pending') throw new HttpsError('failed-precondition', 'This request has already been decided.');
-  if (!['current', 'live'].includes(share.shareType)) throw new HttpsError('invalid-argument', 'Unsupported share type.');
-  if (!Number.isInteger(share.durationMinutes) || share.durationMinutes < 1 || share.durationMinutes > 1440) {
-    throw new HttpsError('invalid-argument', 'Share duration must be between 1 and 1440 minutes.');
-  }
+  requirePendingShareRequest(share, HttpsError);
+  validateLocationShareRequest({
+    requesterUid: share.requesterUid, recipientUid: share.recipientUid,
+    shareType: share.shareType, durationMinutes: share.durationMinutes
+  }, HttpsError);
   await Promise.all([assertActiveDriver(share.requesterUid), assertActiveDriver(share.recipientUid)]);
   const expiresAt = Timestamp.fromMillis(Date.now() + share.durationMinutes * 60 * 1000);
   let locationSnapshot = null;
@@ -267,14 +255,14 @@ exports.approveLocationShare = onCall(async (request) => {
 exports.rejectLocationShare = onCall(async (request) => {
   const ownerUid = requireOwner(request);
   const { requestId, reason = '' } = request.data || {};
-  if (typeof requestId !== 'string' || !requestId.trim()) throw new HttpsError('invalid-argument', 'A valid requestId is required.');
+  requireValidShareRequestId(requestId, HttpsError);
   const ref = db.doc(`locationShareRequests/${requestId}`);
   let recipientUid = null;
   let requesterUid = null;
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError('not-found', 'Share request not found.');
-    if (snap.data().status !== 'pending') throw new HttpsError('failed-precondition', 'This request has already been decided.');
+    requirePendingShareRequest(snap.data(), HttpsError);
     recipientUid = snap.data().recipientUid;
     requesterUid = snap.data().requesterUid;
     tx.update(ref, { status: 'rejected', decidedBy: ownerUid, decidedAt: FieldValue.serverTimestamp(), rejectionReason: String(reason).slice(0, 300) });
@@ -287,13 +275,11 @@ exports.rejectLocationShare = onCall(async (request) => {
 exports.revokeLocationShare = onCall(async (request) => {
   const ownerUid = requireOwner(request);
   const { driverUid, recipientUid, reason = '' } = request.data || {};
-  if (typeof driverUid !== 'string' || typeof recipientUid !== 'string' || driverUid === recipientUid) {
-    throw new HttpsError('invalid-argument', 'Valid driver and recipient UIDs are required.');
-  }
+  validateLocationShareRequest({ requesterUid: driverUid, recipientUid, shareType: 'live', durationMinutes: 1 }, HttpsError);
   const grantRef = db.doc(`locationShareGrants/${driverUid}_${recipientUid}`);
   await db.runTransaction(async tx => {
     const grant = await tx.get(grantRef);
-    if (!grant.exists || grant.data().status !== 'approved') throw new HttpsError('not-found', 'No active approved share grant exists.');
+    requireRevocableShareGrant(grant.exists ? grant.data() : null, HttpsError);
     tx.update(grantRef, { status: 'revoked', revokedBy: ownerUid, revokedAt: FieldValue.serverTimestamp(), revokeReason: String(reason).slice(0, 300) });
   });
   await audit(ownerUid, 'location_share_revoked', `${driverUid}_${recipientUid}`, { driverUid, recipientUid, reason: String(reason).slice(0, 300) });
