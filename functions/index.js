@@ -355,7 +355,7 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
         : previousTimestamp?.toDate
           ? previousTimestamp.toDate().getTime()
           : Number(previousTimestamp);
-      if (Number.isFinite(previousMs) && locationTimestamp.toMillis() <= previousMs) {
+      if (Number.isFinite(previousMs) && locationTime.toMillis() <= previousMs) {
         ignoredOutOfOrder = true;
         return;
       }
