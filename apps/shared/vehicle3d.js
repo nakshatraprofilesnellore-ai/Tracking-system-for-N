@@ -129,8 +129,8 @@ export function mountVehicle3D(canvas, type, color, bodyStyle) {
     const dark = makeMaterial('#202b34', .72, .08);
     const glass = new THREE.MeshStandardMaterial({ color: '#a8d8e8', roughness: .18, metalness: .18, transparent: true, opacity: .82 });
     const kind = String(type || '4 Wheeler').toLowerCase();
-    if (/2\s*-?wheeler|two|bike|scooter|motorcycle/.test(kind)) buildBike(group, paint, dark, glass);
-    else if (/3\s*-?wheeler|three|auto|rickshaw/.test(kind)) buildAuto(group, paint, dark, glass);
+    if (/2\s*-?wheeler|two|bike|scooter|motorcycle/.test(kind)) buildBike(group, paint, dark, glass, bodyStyle);
+    else if (/3\s*-?wheeler|three|auto|rickshaw/.test(kind)) buildAuto(group, paint, dark, glass, bodyStyle);
     else buildCar(group, paint, dark, glass, bodyStyle);
     group.rotation.y = -.35;
     group.rotation.x = .05;
