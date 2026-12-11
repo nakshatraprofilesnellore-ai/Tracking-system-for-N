@@ -68,3 +68,12 @@
 .float-marker.stale .float-status-label{background:#fff3dc;color:#a56a12}
 .float-marker.offline .float-status-label{background:#edf0f2;color:#68727c}
 .float-marker.unknown .float-status-label{background:#f0edfa;color:#71628e}
+
+
+/* Cross-device and keyboard accessibility baseline */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #276fba;outline-offset:3px}
+:where(button,a,input,select,textarea){-webkit-tap-highlight-color:transparent}
+button,a{touch-action:manipulation}
+@media(hover:none) and (pointer:coarse){button,a{min-height:42px}input,select,textarea{min-height:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(max-width:420px){body{overflow-x:hidden} :where(.panel,.driver-panel,.stat-card,.driver-cards article){min-width:0} :where(input,select,textarea){max-width:100%;font-size:16px}}
