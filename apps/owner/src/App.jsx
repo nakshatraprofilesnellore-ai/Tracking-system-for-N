@@ -31,7 +31,8 @@ function Vehicles({drivers}){
 }
 \n
 function FleetMonitor({mode}){
- const [gps,setGps]=useState([]),[drivers,setDrivers]=useState([]),[vehicles,setVehicles]=useState([]),[trips,setTrips]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState('');
+ const [gps,setGps]=useState([]),[drivers,setDrivers]=useState([]),[vehicles,setVehicles]=useState([]),[trips,setTrips]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(''),[clock,setClock]=useState(Date.now());
+ useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),15000);return ()=>clearInterval(timer)},[]);
  useEffect(()=>{const stops=[
  onSnapshot(collection(db,'gpsLocations'),s=>setGps(s.docs.map(d=>({id:d.id,...d.data()}))),e=>setError(e.message)),
  onSnapshot(collection(db,'drivers'),s=>setDrivers(s.docs.map(d=>({uid:d.id,...d.data()}))),e=>setError(e.message)),
