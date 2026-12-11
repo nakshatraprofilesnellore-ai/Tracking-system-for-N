@@ -5,10 +5,14 @@ import { mountVehicle3D } from './vehicle3d.js';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const coords = p => {
-  if (!p || p.latitude === null || p.latitude === undefined || p.latitude === '' ||
-      p.longitude === null || p.longitude === undefined || p.longitude === '') return false;
-  const latitude = Number(p.latitude);
-  const longitude = Number(p.longitude);
+  if (!p) return false;
+  const parseCoordinate = value => {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+    if (typeof value !== 'string' || value.trim() === '') return NaN;
+    return Number(value.trim());
+  };
+  const latitude = parseCoordinate(p.latitude);
+  const longitude = parseCoordinate(p.longitude);
   return Number.isFinite(latitude) && Number.isFinite(longitude) &&
     latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
 };
@@ -37,9 +41,23 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
     }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
-    const resize = () => map.current && map.current.invalidateSize();
+    const resize = () => {
+      if (map.current && element.current?.isConnected) map.current.invalidateSize({ pan: false, debounceMoveend: true });
+    };
     const resizeId = setTimeout(resize, 120);
-    return () => { clearTimeout(resizeId); modelCleanups.current.forEach(clean => clean()); modelCleanups.current = []; map.current?.remove(); map.current = null; layer.current = null; };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    observer?.observe(element.current);
+    window.addEventListener('resize', resize, { passive: true });
+    return () => {
+      clearTimeout(resizeId);
+      observer?.disconnect();
+      window.removeEventListener('resize', resize);
+      modelCleanups.current.forEach(clean => clean());
+      modelCleanups.current = [];
+      map.current?.remove();
+      map.current = null;
+      layer.current = null;
+    };
   }, []);
   useEffect(() => {
     if (!map.current || !layer.current) return;
