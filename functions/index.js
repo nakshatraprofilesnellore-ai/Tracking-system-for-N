@@ -1,0 +1,153 @@
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+
+initializeApp();
+const db = getFirestore();
+
+function requireOwner(request) {
+  if (!request.auth || request.auth.token.owner !== true) {
+    throw new HttpsError('permission-denied', 'Only the authorised Owner can perform this action.');
+  }
+  return request.auth.uid;
+}
+function requireDriver(request) {
+  if (!request.auth || request.auth.token.role !== 'driver') {
+    throw new HttpsError('permission-denied', 'An authenticated Driver account is required.');
+  }
+  return request.auth.uid;
+}
+async function assertActiveDriver(uid) {
+  const snap = await db.doc(`drivers/${uid}`).get();
+  if (!snap.exists || snap.data().status !== 'active') {
+    throw new HttpsError('failed-precondition', 'The driver account is not active.');
+  }
+  return snap.data();
+}
+async function notifyUsers(uids, notification, data = {}) {
+  const unique = [...new Set(uids.filter(Boolean))];
+  if (!unique.length) return;
+  const docs = await Promise.all(unique.map(uid => db.doc(`deviceTokens/${uid}`).get()));
+  const tokens = docs.flatMap(d => d.exists ? (d.data().tokens || []) : []);
+  if (!tokens.length) return;
+  await getMessaging().sendEachForMulticast({
+    tokens,
+    notification,
+    data: Object.fromEntries(Object.entries(data).map(([k,v]) => [k, String(v)]))
+  });
+}
+async function audit(actorUid, action, target, details = {}) {
+  await db.collection('auditLogs').add({
+    actorUid, action, target, details,
+    createdAt: FieldValue.serverTimestamp()
+  });
+}
+
+exports.approveLocationShare = onCall(async (request) => {
+  const ownerUid = requireOwner(request);
+  const { requestId } = request.data || {};
+  if (typeof requestId !== 'string' || !requestId.trim()) {
+    throw new HttpsError('invalid-argument', 'A valid requestId is required.');
+  }
+  const reqRef = db.doc(`locationShareRequests/${requestId}`);
+  const reqSnap = await reqRef.get();
+  if (!reqSnap.exists) throw new HttpsError('not-found', 'Share request not found.');
+  const share = reqSnap.data();
+  if (share.status !== 'pending') throw new HttpsError('failed-precondition', 'This request has already been decided.');
+  if (!['current', 'live'].includes(share.shareType)) throw new HttpsError('invalid-argument', 'Unsupported share type.');
+  if (!Number.isInteger(share.durationMinutes) || share.durationMinutes < 1 || share.durationMinutes > 1440) {
+    throw new HttpsError('invalid-argument', 'Share duration must be between 1 and 1440 minutes.');
+  }
+  await Promise.all([assertActiveDriver(share.requesterUid), assertActiveDriver(share.recipientUid)]);
+  const expiresAt = Timestamp.fromMillis(Date.now() + share.durationMinutes * 60 * 1000);
+  const grantId = `${share.requesterUid}_${share.recipientUid}`;
+  const grantRef = db.doc(`locationShareGrants/${grantId}`);
+  await db.runTransaction(async tx => {
+    const fresh = await tx.get(reqRef);
+    if (!fresh.exists || fresh.data().status !== 'pending') {
+      throw new HttpsError('aborted', 'The request was already processed.');
+    }
+    tx.update(reqRef, { status: 'approved', decidedBy: ownerUid, decidedAt: FieldValue.serverTimestamp(), expiresAt });
+    tx.set(grantRef, {
+      driverUid: share.requesterUid, recipientUid: share.recipientUid,
+      requestId, shareType: share.shareType, status: 'approved',
+      approvedBy: ownerUid, approvedAt: FieldValue.serverTimestamp(), expiresAt
+    });
+  });
+  await audit(ownerUid, 'location_share_approved', requestId, { requesterUid: share.requesterUid, recipientUid: share.recipientUid, shareType: share.shareType, durationMinutes: share.durationMinutes });
+  await notifyUsers([share.recipientUid], { title: 'Location sharing approved', body: `Owner approved ${share.shareType} location sharing.` }, { type: 'location_share_approved', requestId });
+  return { ok: true, expiresAt: expiresAt.toDate().toISOString() };
+});
+
+exports.rejectLocationShare = onCall(async (request) => {
+  const ownerUid = requireOwner(request);
+  const { requestId, reason = '' } = request.data || {};
+  if (typeof requestId !== 'string' || !requestId.trim()) throw new HttpsError('invalid-argument', 'A valid requestId is required.');
+  const ref = db.doc(`locationShareRequests/${requestId}`);
+  let recipientUid = null;
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'Share request not found.');
+    if (snap.data().status !== 'pending') throw new HttpsError('failed-precondition', 'This request has already been decided.');
+    recipientUid = snap.data().recipientUid;
+    tx.update(ref, { status: 'rejected', decidedBy: ownerUid, decidedAt: FieldValue.serverTimestamp(), rejectionReason: String(reason).slice(0, 300) });
+  });
+  await audit(ownerUid, 'location_share_rejected', requestId, { reason: String(reason).slice(0, 300) });
+  await notifyUsers([recipientUid], { title: 'Location sharing request declined', body: 'The Owner did not approve this request.' }, { type: 'location_share_rejected', requestId });
+  return { ok: true };
+});
+
+exports.revokeLocationShare = onCall(async (request) => {
+  const ownerUid = requireOwner(request);
+  const { driverUid, recipientUid, reason = '' } = request.data || {};
+  if (typeof driverUid !== 'string' || typeof recipientUid !== 'string' || driverUid === recipientUid) {
+    throw new HttpsError('invalid-argument', 'Valid driver and recipient UIDs are required.');
+  }
+  const grantRef = db.doc(`locationShareGrants/${driverUid}_${recipientUid}`);
+  await db.runTransaction(async tx => {
+    const grant = await tx.get(grantRef);
+    if (!grant.exists || grant.data().status !== 'approved') throw new HttpsError('not-found', 'No active approved share grant exists.');
+    tx.update(grantRef, { status: 'revoked', revokedBy: ownerUid, revokedAt: FieldValue.serverTimestamp(), revokeReason: String(reason).slice(0, 300) });
+  });
+  await audit(ownerUid, 'location_share_revoked', `${driverUid}_${recipientUid}`, { driverUid, recipientUid, reason: String(reason).slice(0, 300) });
+  await notifyUsers([recipientUid], { title: 'Location sharing ended', body: 'The Owner revoked this location-sharing permission.' }, { type: 'location_share_revoked' });
+  return { ok: true };
+});
+
+exports.completeTrip = onCall(async (request) => {
+  const ownerUid = requireOwner(request);
+  const { tripId, completionNote = '' } = request.data || {};
+  if (typeof tripId !== 'string' || !tripId.trim()) throw new HttpsError('invalid-argument', 'A valid tripId is required.');
+  const ref = db.doc(`trips/${tripId}`);
+  let driverUid = null;
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'Trip not found.');
+    if (snap.data().status === 'completed') throw new HttpsError('failed-precondition', 'Trip is already completed.');
+    driverUid = snap.data().driverUid || null;
+    tx.update(ref, { status: 'completed', completedBy: ownerUid, completedAt: FieldValue.serverTimestamp(), completionNote: String(completionNote).slice(0, 500) });
+  });
+  await audit(ownerUid, 'trip_completed_by_owner', tripId, { driverUid, completionNote: String(completionNote).slice(0, 500) });
+  if (driverUid) await notifyUsers([driverUid], { title: 'Trip completed', body: 'The Owner marked your trip as completed.' }, { type: 'trip_completed', tripId });
+  return { ok: true };
+});
+
+exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
+  const driverUid = requireDriver(request);
+  await assertActiveDriver(driverUid);
+  const { latitude, longitude, accuracy, speedKmh = null, heading = null } = request.data || {};
+  if (![latitude, longitude, accuracy].every(Number.isFinite)
+    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
+    || accuracy < 0 || accuracy > 10000
+    || (speedKmh !== null && (!Number.isFinite(speedKmh) || speedKmh < 0 || speedKmh > 300))
+    || (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading >= 360))) {
+    throw new HttpsError('invalid-argument', 'GPS coordinates or sensor values are invalid.');
+  }
+  const now = FieldValue.serverTimestamp();
+  await db.doc(`gpsLocations/${driverUid}`).set({
+    driverUid, latitude, longitude, accuracy, speedKmh, heading,
+    source: 'driver_app', receivedAt: now, locationTimestamp: now, state: 'live'
+  }, { merge: true });
+  return { ok: true, receivedAt: new Date().toISOString() };
+});
