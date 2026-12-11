@@ -11,12 +11,13 @@ These callable functions are the trusted server layer for the two apps.
 - `revokeLocationShare`: Owner-only; revokes an approved grant immediately and notifies both Drivers.
 - `completeTrip`: Owner-only; records trip completion and notifies the assigned driver.
 - `submitDriverGps`: Driver-only callable endpoint with App Check enforcement and coordinate validation.
+- `registerDeviceToken` / `unregisterDeviceToken`: authenticated-user callables that register or remove the caller's FCM token. Clients cannot write token documents directly. Invalid/unregistered tokens are cleaned up after FCM delivery attempts.
 
 ## Required Firebase setup
 1. Configure Firebase Authentication and provision the single Owner custom claim `owner: true` from trusted Admin SDK tooling. Never set it from a client.
 2. Provision Drivers with custom claim `role: "driver"` and an active `drivers/{uid}` profile.
 3. Add the Owner UID as `ownerUid` custom claim to Driver tokens if the direct message rule is used.
-4. The verified Owner console calls `registerOwnerSettings` to maintain `ownerSettings/main` with the authorised `ownerUid`; this routes new Driver and location-sharing requests to the single Owner. In-app notifications are stored in `userNotifications/{notificationId}`. FCM push requires token registration, which is not implemented yet.
+4. The verified Owner console calls `registerOwnerSettings` to maintain `ownerSettings/main` with the authorised `ownerUid`; this routes new Driver and location-sharing requests to the single Owner. In-app notifications are stored in `userNotifications/{notificationId}`. The Android Drive app registers its FCM token through `registerDeviceToken`; tokens are private server-managed records in `deviceTokens/{uid}`.
 5. Enable App Check for supported app clients.
 6. Install dependencies with `npm --prefix functions install`.
 7. Run `npm --prefix functions run lint`.
@@ -28,7 +29,7 @@ The callable endpoint stores the server receipt time and validates coordinate bo
 
 ## Important follow-up hardening
 - Add per-driver rate limiting and replay protection to GPS ingestion.
-- Add FCM token registration/removal and notification delivery retry handling.
+- Add retry/backoff for transient FCM delivery failures and web push registration for the Owner browser console.
 - Use a dedicated active-grant document per driver/recipient pair; current model permits one active grant per pair.
 - Add automated emulator tests for Owner/Driver claims, denied pre-approval reads, expiry and revocation.
 - Review the Firestore document field names against final client queries before deployment.
