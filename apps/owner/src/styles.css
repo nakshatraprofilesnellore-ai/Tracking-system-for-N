@@ -93,3 +93,7 @@
 .vehicle-svg-fallback .model-svg{width:82px;height:58px;display:block}
 .float-model.webgl-ready .vehicle-svg-fallback{display:none}
 @media(prefers-reduced-motion:reduce){.float-marker{animation:none!important}}
+
+/* Keep floating fleet markers legible on narrow screens without clipping 3D models. */
+@media(max-width:600px){.float-marker{transform:scale(.84);transform-origin:top center}.float-marker.live .float-model{animation-name:modelHover}.vehicle-3d-canvas{max-width:100%;height:auto;object-fit:contain}.float-marker .float-label{max-width:126px;padding:4px 7px 5px}.float-marker .float-label b,.float-marker .float-label span{max-width:112px}}
+@media(min-width:601px) and (max-width:900px){.float-marker{transform:scale(.92);transform-origin:top center}}
