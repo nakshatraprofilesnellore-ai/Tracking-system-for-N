@@ -1,0 +1,28 @@
+{
+  "name": "nakshatra-tr-system-windows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nakshatra Profiles TR System - Owner desktop application",
+  "main": "main.cjs",
+  "scripts": {
+    "package:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.nakshatra.trsystem",
+    "productName": "Nakshatra TR System",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "package.json", "web/**/*"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nakshatra TR System"
+    }
+  }
+}
