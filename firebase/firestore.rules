@@ -75,9 +75,9 @@ service cloud.firestore {
         || (isActiveDriver()
           && (resource.data.requesterUid == request.auth.uid
             || resource.data.recipientUid == request.auth.uid));
-      // Only the Owner can approve or reject. Approval must create a separate grant
-      // through trusted backend code after validating the Owner's identity.
-      allow update, delete: if isOwner();
+      // All request creation and decisions go through trusted callable Functions.
+      // Admin SDK writes bypass these client rules; no client can forge or alter requests.
+      allow create, update, delete: if false;
     }
 
     match /locationShareGrants/{grantId} {
@@ -90,8 +90,9 @@ service cloud.firestore {
           && resource.data.expiresAt > request.time
           && (resource.data.driverUid == request.auth.uid
             || resource.data.recipientUid == request.auth.uid));
-      // Never allow a driver to self-approve or create a grant.
-      allow create, update, delete: if isOwner();
+      // Grant creation, updates, and revocation are performed only by trusted Functions.
+      // This prevents even a client-side Owner session from bypassing approval validation.
+      allow create, update, delete: if false;
     }
 
     match /announcements/{announcementId} {
