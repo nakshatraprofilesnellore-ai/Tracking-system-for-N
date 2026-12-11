@@ -8,8 +8,8 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
 }
 
 const functions = require('../functions/index');
-const { getFirestore, Timestamp } = require('firebase-admin/firestore');
-const { getApps, getApp } = require('firebase-admin/app');
+const { getFirestore, Timestamp } = require('../functions/node_modules/firebase-admin/firestore');
+const { getApps, getApp } = require('../functions/node_modules/firebase-admin/app');
 const db = getFirestore();
 
 const ownerAuth = { uid: 'owner-1', token: { owner: true } };
