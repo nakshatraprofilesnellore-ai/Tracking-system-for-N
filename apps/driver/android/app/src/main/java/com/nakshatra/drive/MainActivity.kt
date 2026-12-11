@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         auth.createUserWithEmailAndPassword(mail, pass).addOnSuccessListener {
             val profile = hashMapOf("displayName" to name, "phone" to "")
             functions.getHttpsCallable("registerDriverProfile").call(profile)
-                .addOnSuccessListener { status.text = "Access request sent. Wait for Owner approval before tracking can start." }
+                .addOnSuccessListener { status.text = "Access request sent. Wait for Owner approval before tracking can start."; registerPushToken() }
                 .addOnFailureListener { status.text = "Account created, but access request failed: ${it.localizedMessage}" }
         }.addOnFailureListener { status.text = "Registration failed: ${it.localizedMessage}" }
     }
