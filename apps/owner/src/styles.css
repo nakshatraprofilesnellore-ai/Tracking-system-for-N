@@ -85,3 +85,11 @@
 @media(prefers-reduced-motion:reduce){.float-marker,.float-marker.live .float-model{animation:none!important}}
 
 .vehicle-colour-dot{display:inline-block;vertical-align:middle;width:11px;height:11px;border-radius:50%;border:1px solid #172b3a30;box-shadow:0 1px 3px #172b3a25;margin-right:5px}
+
+/* Real Three.js WebGL vehicle miniatures with SVG fallback */
+.float-model{width:88px;height:62px;left:38px;top:-7px;overflow:visible}
+.vehicle-3d-canvas{position:absolute;inset:0;width:88px;height:62px;display:block;z-index:2;background:transparent}
+.vehicle-svg-fallback{position:absolute;inset:7px 3px 0;display:grid;place-items:center;z-index:1}
+.vehicle-svg-fallback .model-svg{width:82px;height:58px;display:block}
+.float-model.webgl-ready .vehicle-svg-fallback{display:none}
+@media(prefers-reduced-motion:reduce){.float-marker{animation:none!important}}
