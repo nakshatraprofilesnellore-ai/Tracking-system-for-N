@@ -201,9 +201,68 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
     throw new HttpsError('invalid-argument', 'GPS coordinates or sensor values are invalid.');
   }
   const now = FieldValue.serverTimestamp();
-  await db.doc(`gpsLocations/${driverUid}`).set({
-    driverUid, latitude, longitude, accuracy, speedKmh, heading,
-    source: 'driver_app', receivedAt: now, locationTimestamp: now, state: 'live'
-  }, { merge: true });
-  return { ok: true, receivedAt: new Date().toISOString() };
+  const gpsRef = db.doc(`gpsLocations/${driverUid}`);
+  const trackingRef = db.doc(`driverTrackingState/${driverUid}`);
+  const driver = await assertActiveDriver(driverUid);
+  const vehicleSnap = await db.collection('vehicles')
+    .where('assignedDriverUid', '==', driverUid).limit(1).get();
+  const vehicle = vehicleSnap.empty ? null : vehicleSnap.docs[0];
+  const isMoving = speedKmh !== null && speedKmh >= 8;
+  let tripStarted = false;
+  await db.runTransaction(async tx => {
+    const stateSnap = await tx.get(trackingRef);
+    const state = stateSnap.exists ? stateSnap.data() : {};
+    const movingSamples = isMoving ? Math.min((state.movingSamples || 0) + 1, 3) : 0;
+    let activeTripId = state.activeTripId || null;
+    let tripRef = activeTripId ? db.doc(`trips/${activeTripId}`) : null;
+    let tripSnap = tripRef ? await tx.get(tripRef) : null;
+    if (tripSnap && (!tripSnap.exists || tripSnap.data().status === 'completed')) {
+      activeTripId = null;
+      tripRef = null;
+      tripSnap = null;
+    }
+    if (!activeTripId && movingSamples >= 2) {
+      tripRef = db.collection('trips').doc();
+      activeTripId = tripRef.id;
+      tripStarted = true;
+      tx.set(tripRef, {
+        driverUid,
+        driverName: driver.displayName || driver.email || 'Driver',
+        vehicleId: vehicle ? vehicle.id : null,
+        vehicleRegistration: vehicle ? (vehicle.data().registrationNumber || null) : null,
+        status: 'active',
+        startLatitude: latitude,
+        startLongitude: longitude,
+        startedAt: FieldValue.serverTimestamp(),
+        startSource: 'automatic_gps_movement',
+        lastLatitude: latitude,
+        lastLongitude: longitude,
+        lastSpeedKmh: speedKmh,
+        lastMovementAt: FieldValue.serverTimestamp()
+      });
+    } else if (activeTripId && tripRef && tripSnap && tripSnap.exists) {
+      tx.update(tripRef, {
+        lastLatitude: latitude,
+        lastLongitude: longitude,
+        lastSpeedKmh: speedKmh,
+        lastMovementAt: isMoving ? FieldValue.serverTimestamp() : tripSnap.data().lastMovementAt || null
+      });
+    }
+    tx.set(trackingRef, {
+      driverUid,
+      activeTripId,
+      movingSamples,
+      lastSpeedKmh: speedKmh,
+      lastGpsAt: FieldValue.serverTimestamp(),
+      stoppedSince: isMoving ? null : (state.stoppedSince || FieldValue.serverTimestamp()),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    tx.set(gpsRef, {
+      driverUid, latitude, longitude, accuracy, speedKmh, heading,
+      source: 'driver_app', receivedAt: now, locationTimestamp: now, state: 'live',
+      vehicleId: vehicle ? vehicle.id : null,
+      vehicleRegistration: vehicle ? (vehicle.data().registrationNumber || null) : null
+    }, { merge: true });
+  });
+  return { ok: true, tripStarted, receivedAt: new Date().toISOString() };
 });
