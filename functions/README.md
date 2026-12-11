@@ -15,7 +15,7 @@ These callable functions are the trusted server layer for the two apps.
 1. Configure Firebase Authentication and provision the single Owner custom claim `owner: true` from trusted Admin SDK tooling. Never set it from a client.
 2. Provision Drivers with custom claim `role: "driver"` and an active `drivers/{uid}` profile.
 3. Add the Owner UID as `ownerUid` custom claim to Driver tokens if the direct message rule is used.
-4. Create `ownerSettings/{settingsId}` with the authorised `ownerUid`; this is used to route new Driver and location-sharing requests to the single Owner. In-app notifications are stored in `userNotifications/{notificationId}`. FCM push requires token registration, which is not implemented yet.
+4. The verified Owner console calls `registerOwnerSettings` to maintain `ownerSettings/main` with the authorised `ownerUid`; this routes new Driver and location-sharing requests to the single Owner. In-app notifications are stored in `userNotifications/{notificationId}`. FCM push requires token registration, which is not implemented yet.
 5. Enable App Check for supported app clients.
 6. Install dependencies with `npm --prefix functions install`.
 7. Run `npm --prefix functions run lint`.
