@@ -43,4 +43,16 @@ function evaluateMovement(state = {}, speedKmh, accuracyMeters, timestampMs) {
   };
 }
 
-module.exports = { validLocationTimestamp, evaluateMovement };
+function validGpsSnapshot(point, nowMs = Date.now()) {
+  return !!point
+    && Number.isFinite(point.latitude) && point.latitude >= -90 && point.latitude <= 90
+    && Number.isFinite(point.longitude) && point.longitude >= -180 && point.longitude <= 180
+    && Number.isFinite(point.accuracy) && point.accuracy >= 0 && point.accuracy <= 10_000
+    && validLocationTimestamp(point.locationTimestamp?.toMillis
+      ? point.locationTimestamp.toMillis()
+      : point.locationTimestamp?.toDate
+        ? point.locationTimestamp.toDate().getTime()
+        : point.locationTimestamp, nowMs);
+}
+
+module.exports = { validLocationTimestamp, validGpsSnapshot, evaluateMovement };
