@@ -22,7 +22,7 @@ function Drivers({rows,loading,error,onRefresh,onAccess,busyUid}){
 
 
 function NotificationsCenter({user}){
- const [items,setItems]=useState([]),[error,setError]=useState(''),[pushBusy,setPushBusy]=useState(false),[pushEnabled,setPushEnabled]=useState(typeof Notification!=='undefined'&&Notification.permission==='granted');
+ const [items,setItems]=useState([]),[error,setError]=useState(''),[pushBusy,setPushBusy]=useState(false),[pushEnabled,setPushEnabled]=useState(false);
  useEffect(()=>{const q=query(collection(db,'userNotifications'),where('userUid','==',user.uid));return onSnapshot(q,s=>setItems(s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))),e=>setError(e.message))},[user]);
  async function markRead(n){if(n.read)return;try{await updateDoc(doc(db,'userNotifications',n.id),{read:true})}catch(e){setError(e.message)}}
  async function togglePush(){setPushBusy(true);setError('');try{if(pushEnabled){await disableOwnerWebPush();setPushEnabled(false);}else{await enableOwnerWebPush();setPushEnabled(true);}}catch(e){setError(e.message||'Could not update browser notifications.')}finally{setPushBusy(false)}}
