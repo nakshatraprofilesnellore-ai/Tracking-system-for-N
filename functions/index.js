@@ -337,8 +337,21 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
   const vehicle = vehicleSnap.empty ? null : vehicleSnap.docs[0];
   const isMoving = speedKmh !== null && speedKmh >= 8 && accuracy <= 100;
   let tripStarted = false;
+  let ignoredOutOfOrder = false;
   await db.runTransaction(async tx => {
-    const stateSnap = await tx.get(trackingRef);
+    const [gpsSnap, stateSnap] = await Promise.all([tx.get(gpsRef), tx.get(trackingRef)]);
+    if (gpsSnap.exists) {
+      const previousTimestamp = gpsSnap.data().locationTimestamp;
+      const previousMs = previousTimestamp?.toMillis
+        ? previousTimestamp.toMillis()
+        : previousTimestamp?.toDate
+          ? previousTimestamp.toDate().getTime()
+          : Number(previousTimestamp);
+      if (Number.isFinite(previousMs) && locationTimestamp.toMillis() <= previousMs) {
+        ignoredOutOfOrder = true;
+        return;
+      }
+    }
     const state = stateSnap.exists ? stateSnap.data() : {};
     const movement = evaluateMovement(state, speedKmh, accuracy, locationTimestampMs);
     const movingSamples = movement.movingSamples;
@@ -395,5 +408,8 @@ exports.submitDriverGps = onCall({ enforceAppCheck: true }, async (request) => {
       vehicleRegistration: vehicle ? (vehicle.data().registrationNumber || null) : null
     }, { merge: true });
   });
-  return { ok: true, tripStarted, receivedAt: new Date().toISOString() };
+  if (ignoredOutOfOrder) {
+    return { ok: true, ignored: true, reason: 'out_of_order', tripStarted: false };
+  }
+  return { ok: true, ignored: false, tripStarted, receivedAt: new Date().toISOString() };
 });
