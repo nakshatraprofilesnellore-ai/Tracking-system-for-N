@@ -315,6 +315,35 @@ test('three sustained accurate moving GPS samples automatically create one activ
   assert.equal(tracking.movingSamples, 3);
 });
 
+test('concurrent GPS submissions cannot create duplicate active trips for one Driver', async () => {
+  await seedDrivers();
+  const now = Date.now() - 5_000;
+  await db.doc('gpsLocations/driver-a').set({
+    driverUid: 'driver-a', latitude: 14.4420, longitude: 79.9860,
+    accuracy: 10, locationTimestamp: Timestamp.fromMillis(now - 30_000)
+  });
+  await db.doc('driverTrackingState/driver-a').set({
+    driverUid: 'driver-a', activeTripId: null,
+    movingSamples: 2, movingSinceMs: now - 60_000,
+    lastMovingSampleAtMs: now - 30_000
+  });
+  const samples = [now, now + 30_000].map((timestamp, index) => ({
+    latitude: 14.4430 + index * 0.0001,
+    longitude: 79.9870 + index * 0.0001,
+    accuracy: 10, speedKmh: 18, heading: 90,
+    locationTimestampMs: timestamp
+  }));
+  await Promise.all(samples.map(sample =>
+    call(functions.submitDriverGps, sample, driverAuth('driver-a'))
+  ));
+  const activeTrips = await db.collection('trips')
+    .where('driverUid', '==', 'driver-a')
+    .where('status', '==', 'active').get();
+  assert.equal(activeTrips.size, 1);
+  const state = (await db.doc('driverTrackingState/driver-a').get()).data();
+  assert.equal(state.activeTripId, activeTrips.docs[0].id);
+});
+
 test('GPS tracking recovers an existing active trip when tracking state is missing', async () => {
   await seedDrivers();
   const tripRef = db.doc('trips/existing-active-trip');
@@ -374,10 +403,18 @@ test('Owner completes an active trip, clears matching tracking state and notifie
     tripId: 'trip-complete-1', completionNote: 'Delivery completed'
   }, ownerAuth);
   assert.equal(result.ok, true);
+  await db.doc('gpsLocations/driver-a').set({
+    driverUid: 'driver-a', latitude: 14.4455, longitude: 79.9899,
+    accuracy: 9, locationTimestamp: Timestamp.fromMillis(Date.now() - 2_000)
+  });
   const trip = (await tripRef.get()).data();
   assert.equal(trip.status, 'completed');
   assert.equal(trip.completedBy, 'owner-1');
   assert.equal(trip.completionNote, 'Delivery completed');
+  assert.ok(trip.completedAt);
+  assert.ok(trip.endedAt);
+  assert.equal(trip.endLatitude, 14.4455);
+  assert.equal(trip.endLongitude, 79.9899);
   const tracking = (await db.doc('driverTrackingState/driver-a').get()).data();
   assert.equal(tracking.activeTripId, null);
   assert.equal(tracking.movingSamples, 0);
