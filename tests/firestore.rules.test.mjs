@@ -153,19 +153,41 @@ test('Owner can still inspect expired grants for audit', async () => {
 
 
 test('location-sharing requests are readable only by the Owner and their two Drivers', async () => {
-  const request = {
-    requesterUid: 'driver-a',
-    recipientUid: 'driver-b',
-    shareType: 'live',
-    durationMinutes: 60,
-    status: 'pending'
-  };
-  const requester = driverDb('driver-a');
-  await assertSucceeds(setDoc(doc(requester, 'locationShareRequests/request-1'), request));
-  await assertSucceeds(getDoc(doc(requester, 'locationShareRequests/request-1')));
+  await seed({
+    'locationShareRequests/request-1': {
+      requesterUid: 'driver-a',
+      recipientUid: 'driver-b',
+      shareType: 'live',
+      durationMinutes: 60,
+      status: 'pending'
+    }
+  });
+  await assertSucceeds(getDoc(doc(driverDb('driver-a'), 'locationShareRequests/request-1')));
   await assertSucceeds(getDoc(doc(driverDb('driver-b'), 'locationShareRequests/request-1')));
   await assertSucceeds(getDoc(doc(ownerDb(), 'locationShareRequests/request-1')));
   await assertFails(getDoc(doc(driverDb('driver-c'), 'locationShareRequests/request-1')));
+});
+
+test('clients cannot create or modify location-sharing requests or grants directly', async () => {
+  const request = {
+    requesterUid: 'driver-a', recipientUid: 'driver-b',
+    shareType: 'live', durationMinutes: 60, status: 'pending'
+  };
+  await assertFails(setDoc(doc(driverDb('driver-a'), 'locationShareRequests/forged'), request));
+  await assertFails(setDoc(doc(ownerDb(), 'locationShareRequests/owner-forged'), request));
+  await seed({
+    'locationShareRequests/pending': request,
+    'locationShareGrants/driver-a_driver-b': {
+      driverUid: 'driver-a', recipientUid: 'driver-b',
+      shareType: 'live', status: 'approved', expiresAt: future()
+    }
+  });
+  await assertFails(updateDoc(doc(ownerDb(), 'locationShareRequests/pending'), { status: 'approved' }));
+  await assertFails(setDoc(doc(ownerDb(), 'locationShareGrants/driver-b_driver-c'), {
+    driverUid: 'driver-b', recipientUid: 'driver-c',
+    shareType: 'live', status: 'approved', expiresAt: future()
+  }));
+  await assertFails(updateDoc(doc(ownerDb(), 'locationShareGrants/driver-a_driver-b'), { status: 'revoked' }));
 });
 
 test('Drivers cannot submit sharing requests on behalf of another Driver or with invalid limits', async () => {
