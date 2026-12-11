@@ -104,6 +104,15 @@ function buildCar(group, paint, dark, glass, style = 'Car') {
 export function mountVehicle3D(canvas, type, color, bodyStyle) {
   if (!canvas || canvas.dataset.rendered === 'yes') return () => {};
   let renderer;
+  let contextLost = false;
+  const handleContextLost = event => {
+    event.preventDefault();
+    contextLost = true;
+    canvas.parentElement?.classList.remove('webgl-ready');
+    delete canvas.dataset.rendered;
+    canvas.dataset.renderFailed = 'yes';
+    renderer?.dispose();
+  };
   try {
     renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -148,9 +157,10 @@ export function mountVehicle3D(canvas, type, color, bodyStyle) {
     ground.position.y = bounds.min.y - center.y - .025;
     scene.add(ground);
     renderer.render(scene, camera);
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
     canvas.dataset.rendered = 'yes';
     canvas.parentElement?.classList.add('webgl-ready');
-    return () => { renderer.dispose(); scene.traverse(obj => { obj.geometry?.dispose?.(); if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose()); else obj.material?.dispose?.(); }); delete canvas.dataset.rendered; canvas.parentElement?.classList.remove('webgl-ready'); };
+    return () => { canvas.removeEventListener('webglcontextlost', handleContextLost, false); if (!contextLost) renderer.dispose(); scene.traverse(obj => { obj.geometry?.dispose?.(); if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose()); else obj.material?.dispose?.(); }); delete canvas.dataset.rendered; delete canvas.dataset.renderFailed; canvas.parentElement?.classList.remove('webgl-ready'); };
   } catch {
     renderer?.dispose?.();
     canvas.dataset.renderFailed = 'yes';
