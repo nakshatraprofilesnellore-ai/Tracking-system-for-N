@@ -5,10 +5,18 @@ on:
     branches: [main]
     paths:
       - "functions/**"
+      - "firebase/**"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "tests/**"
       - ".github/workflows/functions-checks.yml"
   pull_request:
     paths:
       - "functions/**"
+      - "firebase/**"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "tests/**"
       - ".github/workflows/functions-checks.yml"
   workflow_dispatch:
 
@@ -31,3 +39,12 @@ jobs:
         run: npm --prefix functions test
       - name: Check backend syntax
         run: npm --prefix functions run lint
+      - name: Set up Java for Firestore Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Firestore rules test dependencies
+        run: npm install --no-save --package-lock=false @firebase/rules-unit-testing@4.0.1 firebase@11.1.0 firebase-tools@13.29.1
+      - name: Test Firestore security rules in the emulator
+        run: npx firebase emulators:exec --project demo-nakshatra-location-rules --only firestore "node --test tests/firestore.rules.test.mjs"
