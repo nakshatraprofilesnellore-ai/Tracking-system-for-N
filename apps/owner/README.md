@@ -6,4 +6,4 @@ Enable Firebase Authentication Email/Password and Firestore. Provision the one a
 
 The Owner app checks the custom claim after sign-in. Accounts without it cannot enter the privileged workspace. The Drivers screen reads drivers from Firestore and invokes the callable setDriverAccess for approval/disable actions. Firestore rules and deployed Cloud Functions must be published before live use.
 
-Cloud Functions are configured for asia-south1 by default; change VITE_FIREBASE_FUNCTIONS_REGION if the deployed region differs.
+Cloud Functions are configured for us-central1 by default; change VITE_FIREBASE_FUNCTIONS_REGION if the deployed region differs.
