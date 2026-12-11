@@ -3,6 +3,7 @@
 These callable functions are the trusted server layer for the two apps.
 
 ## Functions
+- `registerOwnerSettings`: Owner-only; records the verified single Owner UID for notification routing.
 - `listActiveDriversForSharing`: Driver-only; returns minimal names and UIDs for active Drivers, excluding the caller.
 - `submitLocationShareRequest`: Driver-only; validates the recipient, records a pending request and alerts the Owner. It never creates a location grant.
 - `approveLocationShare`: Owner-only; validates both active Drivers and creates a time-limited grant only after approval. `current` shares store a one-time GPS snapshot; `live` shares allow live GPS reads until expiry or revocation.
