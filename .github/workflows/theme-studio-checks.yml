@@ -3,18 +3,18 @@ on:
   push:
     paths:
       - "apps/**"
+      - "functions/**"
       - "theme-studio/**"
       - "firebase/**"
       - "package.json"
-      - "package-lock.json"
       - ".github/workflows/theme-studio-checks.yml"
   pull_request:
     paths:
       - "apps/**"
+      - "functions/**"
       - "theme-studio/**"
       - "firebase/**"
       - "package.json"
-      - "package-lock.json"
       - ".github/workflows/theme-studio-checks.yml"
 jobs:
   verify:
@@ -27,3 +27,4 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npm test
+      - run: npm --prefix functions run lint
