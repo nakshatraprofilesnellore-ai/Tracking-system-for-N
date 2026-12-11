@@ -39,13 +39,33 @@ async function notifyUsers(uids, notification, data = {}) {
     createdAt: FieldValue.serverTimestamp()
   })));
   const docs = await Promise.all(unique.map(uid => db.doc(`deviceTokens/${uid}`).get()));
-  const tokens = docs.flatMap(d => d.exists ? (d.data().tokens || []) : []);
-  if (tokens.length) {
-    await getMessaging().sendEachForMulticast({
-      tokens,
+  const tokenOwners = docs.flatMap((snap, index) => snap.exists
+    ? (snap.data().tokens || []).map(token => ({ uid: unique[index], token }))
+    : []);
+  for (let offset = 0; offset < tokenOwners.length; offset += 500) {
+    const batch = tokenOwners.slice(offset, offset + 500);
+    const result = await getMessaging().sendEachForMulticast({
+      tokens: batch.map(item => item.token),
       notification,
-      data: Object.fromEntries(Object.entries(data).map(([k,v]) => [k, String(v)]))
+      data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]))
     });
+    const invalidByUid = new Map();
+    result.responses.forEach((response, index) => {
+      if (!response.success && [
+        'messaging/invalid-registration-token',
+        'messaging/registration-token-not-registered'
+      ].includes(response.error?.code)) {
+        const item = batch[index];
+        if (!invalidByUid.has(item.uid)) invalidByUid.set(item.uid, []);
+        invalidByUid.get(item.uid).push(item.token);
+      }
+    });
+    await Promise.all([...invalidByUid].map(([uid, tokensToRemove]) =>
+      db.doc(`deviceTokens/${uid}`).update({
+        tokens: FieldValue.arrayRemove(...tokensToRemove),
+        updatedAt: FieldValue.serverTimestamp()
+      })
+    ));
   }
 }
 async function audit(actorUid, action, target, details = {}) {
@@ -56,6 +76,34 @@ async function audit(actorUid, action, target, details = {}) {
 }
 
 
+
+exports.registerDeviceToken = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before registering this device.');
+  const token = String((request.data || {}).token || '').trim();
+  const platform = String((request.data || {}).platform || 'unknown');
+  if (token.length < 20 || token.length > 4096 || !['android', 'web'].includes(platform)) {
+    throw new HttpsError('invalid-argument', 'A valid FCM token and supported platform are required.');
+  }
+  await db.doc(`deviceTokens/${request.auth.uid}`).set({
+    tokens: FieldValue.arrayUnion(token),
+    platforms: FieldValue.arrayUnion(platform),
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+  return { ok: true };
+});
+
+exports.unregisterDeviceToken = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in before removing this device.');
+  const token = String((request.data || {}).token || '').trim();
+  if (token.length < 20 || token.length > 4096) {
+    throw new HttpsError('invalid-argument', 'A valid FCM token is required.');
+  }
+  await db.doc(`deviceTokens/${request.auth.uid}`).set({
+    tokens: FieldValue.arrayRemove(token),
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+  return { ok: true };
+});
 
 exports.registerOwnerSettings = onCall(async (request) => {
   const ownerUid = requireOwner(request);
