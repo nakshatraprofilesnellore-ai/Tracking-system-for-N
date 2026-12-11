@@ -10,6 +10,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   Timestamp
 } from 'firebase/firestore';
 
@@ -45,6 +46,7 @@ test.beforeEach(async () => {
   await seed({
     'drivers/driver-a': { uid: 'driver-a', status: 'active' },
     'drivers/driver-b': { uid: 'driver-b', status: 'active' },
+    'drivers/driver-c': { uid: 'driver-c', status: 'active' },
     'gpsLocations/driver-a': { driverUid: 'driver-a', latitude: 14.4, longitude: 79.9 }
   });
 });
@@ -147,4 +149,64 @@ test('Owner can still inspect expired grants for audit', async () => {
   });
   await assertSucceeds(getDoc(doc(ownerDb(), 'locationShareGrants/driver-a_driver-b')));
   await assertFails(getDoc(doc(driverDb('driver-b'), 'locationShareGrants/driver-a_driver-b')));
+});
+
+
+test('location-sharing requests are readable only by the Owner and their two Drivers', async () => {
+  const request = {
+    requesterUid: 'driver-a',
+    recipientUid: 'driver-b',
+    shareType: 'live',
+    durationMinutes: 60,
+    status: 'pending'
+  };
+  const requester = driverDb('driver-a');
+  await assertSucceeds(setDoc(doc(requester, 'locationShareRequests/request-1'), request));
+  await assertSucceeds(getDoc(doc(requester, 'locationShareRequests/request-1')));
+  await assertSucceeds(getDoc(doc(driverDb('driver-b'), 'locationShareRequests/request-1')));
+  await assertSucceeds(getDoc(doc(ownerDb(), 'locationShareRequests/request-1')));
+  await assertFails(getDoc(doc(driverDb('driver-c'), 'locationShareRequests/request-1')));
+});
+
+test('Drivers cannot submit sharing requests on behalf of another Driver or with invalid limits', async () => {
+  const db = driverDb('driver-a');
+  const base = {
+    requesterUid: 'driver-a',
+    recipientUid: 'driver-b',
+    shareType: 'live',
+    durationMinutes: 60,
+    status: 'pending'
+  };
+  await assertFails(setDoc(doc(db, 'locationShareRequests/wrong-requester'), {
+    ...base, requesterUid: 'driver-b'
+  }));
+  await assertFails(setDoc(doc(db, 'locationShareRequests/self-share'), {
+    ...base, recipientUid: 'driver-a'
+  }));
+  await assertFails(setDoc(doc(db, 'locationShareRequests/invalid-type'), {
+    ...base, shareType: 'continuous'
+  }));
+  await assertFails(setDoc(doc(db, 'locationShareRequests/too-long'), {
+    ...base, durationMinutes: 1441
+  }));
+});
+
+test('notifications are private to their recipient and Drivers can only mark them read', async () => {
+  await seed({
+    'userNotifications/notice-a': {
+      userUid: 'driver-a', title: 'For A', body: 'Private A notice', read: false
+    },
+    'userNotifications/notice-b': {
+      userUid: 'driver-b', title: 'For B', body: 'Private B notice', read: false
+    }
+  });
+  const aDb = driverDb('driver-a');
+  await assertSucceeds(getDoc(doc(aDb, 'userNotifications/notice-a')));
+  await assertFails(getDoc(doc(aDb, 'userNotifications/notice-b')));
+  await assertSucceeds(updateDoc(doc(aDb, 'userNotifications/notice-a'), { read: true }));
+  await assertFails(updateDoc(doc(aDb, 'userNotifications/notice-a'), { body: 'Changed notice' }));
+  await assertFails(updateDoc(doc(aDb, 'userNotifications/notice-a'), { read: 'yes' }));
+  await assertFails(setDoc(doc(aDb, 'userNotifications/forged'), {
+    userUid: 'driver-a', title: 'Fake', body: 'Forged', read: false
+  }));
 });
