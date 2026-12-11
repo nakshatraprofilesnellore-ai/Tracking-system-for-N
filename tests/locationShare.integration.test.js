@@ -338,9 +338,9 @@ test('a GPS interruption resets start evidence but preserves the active trip wit
   await db.doc('driverTrackingState/driver-a').set({
     driverUid: 'driver-a', activeTripId: tripRef.id,
     movingSamples: 2, movingSinceMs: Date.now() - 60_000,
-    lastMovingSampleAtMs: Date.now() - 30_000
+    lastMovingSampleAtMs: Date.now() - 181_000
   });
-  const now = Date.now();
+  const now = Date.now() - 90_000;
   const gapResult = await call(functions.submitDriverGps, {
     latitude: 14.4430, longitude: 79.9870, accuracy: 10,
     speedKmh: 18, heading: 90, locationTimestampMs: now
