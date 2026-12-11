@@ -217,27 +217,32 @@ exports.approveLocationShare = onCall(async (request) => {
     requesterUid: share.requesterUid, recipientUid: share.recipientUid,
     shareType: share.shareType, durationMinutes: share.durationMinutes
   }, HttpsError);
-  await Promise.all([assertActiveDriver(share.requesterUid), assertActiveDriver(share.recipientUid)]);
   const expiresAt = Timestamp.fromMillis(Date.now() + share.durationMinutes * 60 * 1000);
-  let locationSnapshot = null;
-  if (share.shareType === 'current') {
-    const gps = await db.doc(`gpsLocations/${share.requesterUid}`).get();
-    if (!gps.exists || !validGpsSnapshot(gps.data())) {
-      throw new HttpsError('failed-precondition', 'A fresh, valid GPS fix is not available. Ask the Driver to open Drive and refresh their location before approving this current-location request.');
-    }
-    const point = gps.data();
-    locationSnapshot = {
-      latitude: point.latitude, longitude: point.longitude,
-      accuracy: point.accuracy, receivedAt: point.receivedAt || null,
-      locationTimestamp: point.locationTimestamp
-    };
-  }
+  const requesterRef = db.doc(`drivers/${share.requesterUid}`);
+  const recipientRef = db.doc(`drivers/${share.recipientUid}`);
+  const gpsRef = db.doc(`gpsLocations/${share.requesterUid}`);
   const grantId = `${share.requesterUid}_${share.recipientUid}`;
   const grantRef = db.doc(`locationShareGrants/${grantId}`);
   await db.runTransaction(async tx => {
-    const fresh = await tx.get(reqRef);
-    if (!fresh.exists || fresh.data().status !== 'pending') {
-      throw new HttpsError('aborted', 'The request was already processed.');
+    const [fresh, requesterProfile, recipientProfile] = await Promise.all([
+      tx.get(reqRef), tx.get(requesterRef), tx.get(recipientRef)
+    ]);
+    if (!fresh.exists) throw new HttpsError('not-found', 'Share request not found.');
+    requirePendingShareRequest(fresh.data(), HttpsError);
+    requireActiveDriverProfile(requesterProfile.exists ? requesterProfile.data() : null, HttpsError);
+    requireActiveDriverProfile(recipientProfile.exists ? recipientProfile.data() : null, HttpsError);
+    let locationSnapshot = null;
+    if (share.shareType === 'current') {
+      const gps = await tx.get(gpsRef);
+      if (!gps.exists || !validGpsSnapshot(gps.data())) {
+        throw new HttpsError('failed-precondition', 'A fresh, valid GPS fix is not available. Ask the Driver to open Drive and refresh their location before approving this current-location request.');
+      }
+      const point = gps.data();
+      locationSnapshot = {
+        latitude: point.latitude, longitude: point.longitude,
+        accuracy: point.accuracy, receivedAt: point.receivedAt || null,
+        locationTimestamp: point.locationTimestamp
+      };
     }
     tx.update(reqRef, { status: 'approved', decidedBy: ownerUid, decidedAt: FieldValue.serverTimestamp(), expiresAt });
     tx.set(grantRef, {
