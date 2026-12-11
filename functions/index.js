@@ -101,6 +101,16 @@ exports.setDriverAccess = onCall(async (request) => {
 });
 
 
+
+exports.listActiveDriversForSharing = onCall(async (request) => {
+  const callerUid = requireDriver(request);
+  await assertActiveDriver(callerUid);
+  const snap = await db.collection('drivers').where('status', '==', 'active').get();
+  return { drivers: snap.docs.filter(d => d.id !== callerUid).map(d => ({
+    uid: d.id, displayName: d.data().displayName || d.data().email || 'Driver'
+  })) };
+});
+
 exports.submitLocationShareRequest = onCall(async (request) => {
   const requesterUid = requireDriver(request);
   await assertActiveDriver(requesterUid);
@@ -155,6 +165,17 @@ exports.approveLocationShare = onCall(async (request) => {
   }
   await Promise.all([assertActiveDriver(share.requesterUid), assertActiveDriver(share.recipientUid)]);
   const expiresAt = Timestamp.fromMillis(Date.now() + share.durationMinutes * 60 * 1000);
+  let locationSnapshot = null;
+  if (share.shareType === 'current') {
+    const gps = await db.doc(`gpsLocations/${share.requesterUid}`).get();
+    if (gps.exists) {
+      const point = gps.data();
+      locationSnapshot = {
+        latitude: point.latitude, longitude: point.longitude,
+        accuracy: point.accuracy ?? null, receivedAt: point.receivedAt || null
+      };
+    }
+  }
   const grantId = `${share.requesterUid}_${share.recipientUid}`;
   const grantRef = db.doc(`locationShareGrants/${grantId}`);
   await db.runTransaction(async tx => {
@@ -166,7 +187,8 @@ exports.approveLocationShare = onCall(async (request) => {
     tx.set(grantRef, {
       driverUid: share.requesterUid, recipientUid: share.recipientUid,
       requestId, shareType: share.shareType, status: 'approved',
-      approvedBy: ownerUid, approvedAt: FieldValue.serverTimestamp(), expiresAt
+      approvedBy: ownerUid, approvedAt: FieldValue.serverTimestamp(), expiresAt,
+      ...(share.shareType === 'current' ? { locationSnapshot } : {})
     });
   });
   await audit(ownerUid, 'location_share_approved', requestId, { requesterUid: share.requesterUid, recipientUid: share.recipientUid, shareType: share.shareType, durationMinutes: share.durationMinutes });
