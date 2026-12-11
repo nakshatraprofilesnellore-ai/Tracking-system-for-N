@@ -399,14 +399,14 @@ test('Owner completes an active trip, clears matching tracking state and notifie
     lastMovingSampleAtMs: Date.now()
   });
 
-  const result = await call(functions.completeTrip, {
-    tripId: 'trip-complete-1', completionNote: 'Delivery completed'
-  }, ownerAuth);
-  assert.equal(result.ok, true);
   await db.doc('gpsLocations/driver-a').set({
     driverUid: 'driver-a', latitude: 14.4455, longitude: 79.9899,
     accuracy: 9, locationTimestamp: Timestamp.fromMillis(Date.now() - 2_000)
   });
+  const result = await call(functions.completeTrip, {
+    tripId: 'trip-complete-1', completionNote: 'Delivery completed'
+  }, ownerAuth);
+  assert.equal(result.ok, true);
   const trip = (await tripRef.get()).data();
   assert.equal(trip.status, 'completed');
   assert.equal(trip.completedBy, 'owner-1');
