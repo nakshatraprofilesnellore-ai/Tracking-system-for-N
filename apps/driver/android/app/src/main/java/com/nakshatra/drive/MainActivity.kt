@@ -48,7 +48,6 @@ class MainActivity : ComponentActivity() {
         if (mail.isBlank() || pass.isBlank()) { status.text = "Enter your email and password."; return }
         auth.signInWithEmailAndPassword(mail, pass).addOnSuccessListener {
             updateStatus()
-            registerPushToken()
         }.addOnFailureListener { status.text = "Sign-in failed: ${it.localizedMessage}" }
     }
 
