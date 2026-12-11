@@ -238,7 +238,8 @@ exports.approveLocationShare = onCall(async (request) => {
       const point = gps.data();
       locationSnapshot = {
         latitude: point.latitude, longitude: point.longitude,
-        accuracy: point.accuracy ?? null, receivedAt: point.receivedAt || null
+        accuracy: point.accuracy ?? null, receivedAt: point.receivedAt || null,
+        locationTimestamp: point.locationTimestamp || null
       };
     }
   }
