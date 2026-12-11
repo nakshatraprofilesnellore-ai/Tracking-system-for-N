@@ -16,4 +16,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test theme-studio/theme-engine.test.mjs
+      - run: npm --prefix theme-studio test
