@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, Bell, CarFront, ChevronDown, CircleDollarSign, ClipboardList, LayoutDashboard, MapPin, Menu, MessageSquare, Package, Settings, ShieldCheck, Users, X, LogOut, RefreshCw, UserCheck, UserX } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { addDoc, collection, onSnapshot, serverTimestamp, updateDoc, doc, query, where } from 'firebase/firestore';
