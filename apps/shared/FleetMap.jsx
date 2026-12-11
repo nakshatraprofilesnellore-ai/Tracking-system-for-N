@@ -27,6 +27,7 @@ const vehicleSvg = (type, color) => {
 };
 const safePhoto = value => { const url = String(value || ''); return url.startsWith('https://') || url.startsWith('http://') ? url : ''; };
 const finiteMetric = value => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === '') && Number.isFinite(Number(value));
+const gpsAgeLabel = value => { if (!finiteMetric(value)) return ''; const seconds = Math.max(0, Math.floor(Number(value))); return seconds < 60 ? seconds + 's ago' : seconds < 3600 ? Math.floor(seconds / 60) + 'm ago' : Math.floor(seconds / 3600) + 'h ago'; };
 const personVisual = (photo, initials) => photo
   ? '<img class="profile-photo" src="' + escapeHtml(photo) + '" alt="" referrerpolicy="no-referrer"/>'
   : '<span class="profile-initials">' + escapeHtml(initials || 'DR') + '</span>';
@@ -80,9 +81,9 @@ export default function FleetMap({ points = [], height = 390, emptyText = 'Waiti
       const visual = person ? personVisual(safePhoto(p.photoURL), p.initials) : '<span class="vehicle-svg-fallback">' + vehicleSvg(p.vehicleType, p.vehicleColor) + '</span><canvas class="vehicle-3d-canvas" width="88" height="62" aria-label="3D vehicle model"></canvas>';
       const model = '<div class="float-marker ' + (person ? 'person-marker' : 'vehicle-marker') + ' ' + escapeHtml(status) + '">' +
         '<div class="float-shadow"></div><div class="float-model">' + visual + '</div>' +
-        '<div class="float-label"><b>' + name + '</b><span>' + sub + '</span><em class="float-status-label">' + escapeHtml(p.status || 'Unknown') + '</em></div></div>';
+        '<div class="float-label"><b>' + name + '</b><span>' + sub + '</span><em class="float-status-label">' + escapeHtml(p.status || 'Unknown') + (gpsAgeLabel(p.gpsAgeSeconds) ? ' · ' + gpsAgeLabel(p.gpsAgeSeconds) : '') + '</em></div></div>';
       const icon = L.divIcon({ className: 'fleet-div-icon', html: model, iconSize: [164, 82], iconAnchor: [82, 73] });
-      const popup = '<div class="fleet-popup"><b>' + name + '</b><span>' + sub + '</span><small>Status: ' + escapeHtml(p.status || 'Unknown') + ' · Speed: ' + speed + '</small>' +
+      const popup = '<div class="fleet-popup"><b>' + name + '</b><span>' + sub + '</span><small>Status: ' + escapeHtml(p.status || 'Unknown') + (gpsAgeLabel(p.gpsAgeSeconds) ? ' · GPS fix ' + gpsAgeLabel(p.gpsAgeSeconds) : '') + ' · Speed: ' + speed + '</small>' +
         (finiteMetric(p.accuracy) ? '<small>GPS accuracy: ' + Math.round(Number(p.accuracy)) + ' m</small>' : '') +
         (p.registration ? '<small>Registration: ' + escapeHtml(p.registration) + '</small>' : '') + '</div>';
       const signature = [model, p.vehicleType, p.vehicleColor, p.vehicleBodyStyle].join('|');
