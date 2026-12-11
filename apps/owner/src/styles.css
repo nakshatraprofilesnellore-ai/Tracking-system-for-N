@@ -67,7 +67,7 @@
 @media(max-width:600px){.fleet-map-wrap{min-height:240px}.map-panel-heading{align-items:flex-start}.float-label{max-width:135px}}
 
 /* Rich 3D-style map models: animated vehicle miniatures and Driver avatars */
-.float-marker{height:82px;width:164px;animation:markerBob 2.8s ease-in-out infinite}
+.float-marker{height:82px;width:164px;transform:scale(var(--marker-scale,1));animation:markerBob 2.8s ease-in-out infinite}
 .float-model{position:absolute;top:0;left:52px;width:60px;height:48px;display:grid;place-items:center;transform:perspective(140px) rotateX(9deg) rotateZ(-3deg);transform-style:preserve-3d;filter:drop-shadow(0 9px 5px #172b3a38);z-index:3}
 .truck-model{width:72px;height:54px;overflow:visible;transform:rotateY(-12deg)}
 .person-marker .float-model{left:64px;top:0;width:36px;height:40px;border-radius:13px;overflow:visible;background:linear-gradient(145deg,#f9fdff,#8abce0);border:2px solid #fff;box-shadow:0 8px 16px #23435a55,inset 0 2px 3px #fff;transform:perspective(130px) rotateX(7deg) rotateZ(-3deg)}
