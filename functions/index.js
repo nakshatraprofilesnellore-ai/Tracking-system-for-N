@@ -2,7 +2,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { validLocationTimestamp, evaluateMovement } = require('./tripDetection');
+const { validLocationTimestamp, validGpsSnapshot, evaluateMovement } = require('./tripDetection');
 
 initializeApp();
 const db = getFirestore();
@@ -234,14 +234,15 @@ exports.approveLocationShare = onCall(async (request) => {
   let locationSnapshot = null;
   if (share.shareType === 'current') {
     const gps = await db.doc(`gpsLocations/${share.requesterUid}`).get();
-    if (gps.exists) {
-      const point = gps.data();
-      locationSnapshot = {
-        latitude: point.latitude, longitude: point.longitude,
-        accuracy: point.accuracy ?? null, receivedAt: point.receivedAt || null,
-        locationTimestamp: point.locationTimestamp || null
-      };
+    if (!gps.exists || !validGpsSnapshot(gps.data())) {
+      throw new HttpsError('failed-precondition', 'A fresh, valid GPS fix is not available. Ask the Driver to open Drive and refresh their location before approving this current-location request.');
     }
+    const point = gps.data();
+    locationSnapshot = {
+      latitude: point.latitude, longitude: point.longitude,
+      accuracy: point.accuracy, receivedAt: point.receivedAt || null,
+      locationTimestamp: point.locationTimestamp
+    };
   }
   const grantId = `${share.requesterUid}_${share.recipientUid}`;
   const grantRef = db.doc(`locationShareGrants/${grantId}`);
