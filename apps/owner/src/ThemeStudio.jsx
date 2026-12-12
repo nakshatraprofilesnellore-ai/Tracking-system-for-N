@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import './ThemeStudio.css';
 import { LayoutDashboard, PanelLeft, BarChart3, Map, SlidersHorizontal, Save, RotateCcw, Download, Upload, Check } from 'lucide-react';
 
 const layouts = [
