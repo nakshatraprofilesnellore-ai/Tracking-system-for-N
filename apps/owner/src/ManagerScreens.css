@@ -1,0 +1,22 @@
+/* Screen 5 — dark Fleet Connect Manager dashboard */
+html[data-manager-screen="fleet-connect"] body,html[data-manager-screen="fleet-connect"] .app-shell,html[data-manager-screen="fleet-connect"] .main-area,html[data-manager-screen="fleet-connect"] .page-content{background:#0c1421!important;color:#edf5fa!important}
+html[data-manager-screen="fleet-connect"] .sidebar{background:#101b2a!important;border-right:1px solid #263649!important;color:#eaf4fa!important}
+html[data-manager-screen="fleet-connect"] .brand,html[data-manager-screen="fleet-connect"] .sidebar-bottom{border-color:#263649!important}
+html[data-manager-screen="fleet-connect"] .nav-item{color:#aab9c9!important}
+html[data-manager-screen="fleet-connect"] .nav-item.selected{background:#203444!important;color:#4ce3c3!important;border-left:3px solid #39dfbf!important}
+html[data-manager-screen="fleet-connect"] .topbar{background:#101b2a!important;border-bottom:1px solid #263649!important;color:#eaf4fa!important}
+html[data-manager-screen="fleet-connect"] .breadcrumb,html[data-manager-screen="fleet-connect"] .page-heading h1,html[data-manager-screen="fleet-connect"] .panel-heading h2,html[data-manager-screen="fleet-connect"] .driver-summary span,html[data-manager-screen="fleet-connect"] .driver-summary b,html[data-manager-screen="fleet-connect"] .monitor-driver b{color:#edf5fa!important}
+html[data-manager-screen="fleet-connect"] .subheading,html[data-manager-screen="fleet-connect"] .panel-heading p,html[data-manager-screen="fleet-connect"] .monitor-driver span,html[data-manager-screen="fleet-connect"] .monitor-driver small{color:#94a9bd!important}
+html[data-manager-screen="fleet-connect"] .panel,html[data-manager-screen="fleet-connect"] .driver-summary>div{background:#172333!important;border:1px solid #2a3a4e!important;border-radius:13px!important;color:#edf5fa!important;box-shadow:0 8px 24px #02081255!important}
+html[data-manager-screen="fleet-connect"] .driver-summary>div{position:relative;overflow:hidden}
+html[data-manager-screen="fleet-connect"] .driver-summary>div:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:3px;background:linear-gradient(90deg,#38ddc0,#9ee75e)}
+html[data-manager-screen="fleet-connect"] .primary-btn{background:#20bfa9!important;border-color:#20bfa9!important;color:#061a20!important}
+html[data-manager-screen="fleet-connect"] .secondary-btn,html[data-manager-screen="fleet-connect"] .icon-btn{background:#1b2b3e!important;border-color:#34495f!important;color:#dce8f3!important}
+html[data-manager-screen="fleet-connect"] .soft-tag,html[data-manager-screen="fleet-connect"] .status-tag{background:#1c3c3a!important;color:#5de4c5!important;border-color:#28675e!important}
+html[data-manager-screen="fleet-connect"] .monitor-row,html[data-manager-screen="fleet-connect"] .share-request-row{border-color:#2a3a4e!important}
+html[data-manager-screen="fleet-connect"] .vehicle-table th,html[data-manager-screen="fleet-connect"] .vehicle-table td{background:#172333!important;color:#dce8f3!important;border-color:#2a3a4e!important}
+html[data-manager-screen="fleet-connect"] .page-heading .eyebrow{color:#48d8bd!important}
+html[data-manager-screen="fleet-connect"] footer{color:#7f95aa!important}
+html[data-manager-screen="fleet-connect"] .leaflet-container{background:#101b2a!important;border:1px solid #2a3a4e!important;border-radius:12px!important;filter:saturate(.85) contrast(1.04)}
+html[data-manager-screen="fleet-connect"] .panel .table-empty,html[data-manager-screen="fleet-connect"] .empty-state{color:#9fb1c4!important}
+@media(max-width:760px){html[data-manager-screen="fleet-connect"] .driver-summary{grid-template-columns:1fr!important}}
