@@ -14,9 +14,25 @@
   "build": {
     "appId": "com.nakshatra.trsystem",
     "productName": "Nakshatra TR System",
-    "directories": { "output": "release" },
-    "files": ["main.cjs", "package.json", "web/**/*"],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json",
+      "web/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
