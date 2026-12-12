@@ -49,3 +49,7 @@ html[data-manager-theme="iphone"] .brand-color-inputs input{border-radius:12px}
 html[data-manager-theme="iphone"] button{transition:transform .16s ease,box-shadow .16s ease}
 html[data-manager-theme="iphone"] button:active{transform:scale(.985)}
 @media(max-width:850px){html[data-manager-theme="iphone"] .np-device-theme-picker{align-items:stretch;flex-direction:column}html[data-manager-theme="iphone"] .np-device-theme-options{display:grid;grid-template-columns:1fr}html[data-manager-theme="iphone"] .np-device-theme-options button{min-width:0}}
+
+.fleet-driver-search{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:12px 0}.fleet-driver-search input{width:min(420px,100%);padding:10px 12px;border:1px solid var(--app-border,#e5e9ef);border-radius:10px;background:var(--app-surface,#fff);color:var(--app-text,#303947)}.fleet-driver-search span{font-size:11px;color:var(--app-muted,#89919c);white-space:nowrap}
+html[data-manager-theme="iphone"] .fleet-driver-search input{background:#f2f2f7!important;border-radius:13px!important}
+@media(max-width:560px){.fleet-driver-search{align-items:stretch;flex-direction:column}.fleet-driver-search input{width:100%}}
