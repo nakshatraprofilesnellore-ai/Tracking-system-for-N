@@ -1,5 +1,6 @@
 {
   "name": "nakshatra-profiles-tracking-system",
+  "version": "1.0.0",
   "private": true,
   "workspaces": [
     "apps/owner",
@@ -9,6 +10,43 @@
     "dev:owner": "npm run dev --workspace @nakshatra/owner",
     "dev:driver": "npm run dev --workspace @nakshatra/driver",
     "build": "npm run build --workspaces --if-present",
-    "test": "npm --prefix theme-studio test"
+    "test": "npm --prefix theme-studio test",
+    "desktop:pack:win": "npm run build --workspace @nakshatra/owner && electron-builder --win nsis --x64 --publish never"
+  },
+  "main": "electron/main.cjs",
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.nakshatraprofiles.nts",
+    "productName": "NTS",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "apps/owner/dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "NTS-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true
+    }
   }
 }
