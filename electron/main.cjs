@@ -11,9 +11,9 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 700,
     show: true,
-    title: "TR System — Nakshatra Profiles",
+    title: "NTS — Nakshatra Tracking System",
     webPreferences: {
-      partition: "persist:tr-system",
+      partition: "persist:nts",
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -38,7 +38,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  const ses = session.fromPartition("persist:tr-system");
+  const ses = session.fromPartition("persist:nts");
   ses.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(["notifications", "geolocation"].includes(permission));
   });
@@ -46,7 +46,7 @@ app.whenReady().then(() => {
     return ["notifications", "geolocation"].includes(permission);
   });
 
-  // Start TR System automatically when this Windows account signs in.
+  // Start NTS automatically when this Windows account signs in.
   if (process.platform === "win32") {
     app.setLoginItemSettings({ openAtLogin: true, openAsHidden: false });
   }
